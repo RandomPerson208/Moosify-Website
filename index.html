@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <script>
+    // Winter season (Dec 1 – Jan 25): show the winter front page. ?home skips it.
+    (function () {
+      var d = new Date(), m = d.getMonth(), day = d.getDate();
+      var winter = m === 11 || (m === 0 && day <= 25);
+      if (winter && !/[?&]home\b/.test(location.search)) location.replace("/winter/");
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <base href="/">
   <meta name="description" content="Moosify is a playful stuffed-moose company page for phones, donuts, space, flights, and cell plans.">
