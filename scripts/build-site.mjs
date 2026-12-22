@@ -21,6 +21,12 @@ const publicEntries = [
   "assets", "Ophones", "products", "shop", "features", "login", "chat", "cart", "checkout", "mobile-lab"
 ];
 
+// Seasonal theme folders (any top-level folder holding a theme.css, e.g. winter/)
+// ship automatically, so a new season needs no change here.
+for (const item of await readdir(root, { withFileTypes: true })) {
+  if (item.isDirectory() && existsSync(join(root, item.name, "theme.css"))) publicEntries.push(item.name);
+}
+
 const defaults = JSON.parse(await readFile(join(root, "scripts", "site-config.json"), "utf8"));
 const apiUrl = (process.env.API_URL || defaults.apiUrl || "").trim();
 const chatStatus = (process.env.CHAT_STATUS || "up").trim() || "up";
