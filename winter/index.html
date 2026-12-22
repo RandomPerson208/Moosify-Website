@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moosify · Winter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Fraunces:ital,wght@1,600;1,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#2b1d14;--moose:#6b4226;--muted:#6e5a4a;--paper:#fbf3e4;--panel:#fffaf0;
+  --night:#1b2836;--night2:#24364a;--ice:#dcedf5;--orange:#f07d1f;--berry:#c13b3f;
+  --shadow:6px 6px 0 var(--ink);--shadow-sm:3px 3px 0 var(--ink);
+  --seam:2px dashed rgba(43,29,20,.3);--stitch:18px 6px 18px 6px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Bricolage Grotesque",system-ui,sans-serif;color:var(--ink);
+  background:var(--paper) radial-gradient(rgba(107,66,38,.11) 1px,transparent 1.4px) 0 0/22px 22px;overflow-x:hidden}
+.serif{font-family:Fraunces,serif;font-style:italic}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+button{font:inherit}
+
+/* nav + icicles */
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0 18px;position:relative}
+.logo{font-weight:800;font-size:28px;letter-spacing:-.5px;user-select:none;cursor:default}
+.logo .o{display:inline-block;transition:transform .5s}
+nav ul{display:flex;gap:26px;list-style:none;margin:0;padding:0;font-weight:600}
+nav a{color:inherit;text-decoration:none}
+nav a:hover{text-decoration:underline wavy var(--orange) 2px;text-underline-offset:5px}
+.icicles{position:relative;height:30px;border-top:2px solid var(--ink);display:flex;justify-content:space-around;padding:0 4%}
+.icicle{width:14px;height:22px;background:var(--ice);border:2px solid var(--ink);border-top:0;
+  clip-path:polygon(0 0,100% 0,50% 100%);cursor:pointer;margin-top:-2px;transform-origin:top;transition:transform .2s}
+.icicle:nth-child(3n){height:30px}.icicle:nth-child(4n+1){height:16px}
+.icicle:hover{transform:scaleY(1.12)}
+.icicle.fall{animation:fall .8s ease-in forwards}
+@keyframes fall{to{transform:translateY(500px) rotate(25deg);opacity:0}}
+
+.btn{display:inline-block;font-weight:800;padding:14px 24px;border:2px solid var(--ink);
+  border-radius:var(--stitch);background:var(--orange);color:var(--ink);box-shadow:var(--shadow-sm);
+  cursor:pointer;text-decoration:none;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+.btn.ghost{background:var(--panel)}
+
+/* hero */
+.hero{position:relative;margin:26px 0 0;background:var(--night);border:2px solid var(--ink);border-radius:28px 8px 28px 8px;
+  box-shadow:var(--shadow);overflow:hidden;min-height:540px;display:grid;grid-template-columns:1.1fr .9fr;color:#fbf3e4;
+  transition:background .8s}
+.hero::before{content:"";position:absolute;inset:12px;border:2px dashed rgba(251,243,228,.28);border-radius:20px 4px 20px 4px;pointer-events:none;z-index:4}
+.hero.aurora{background:linear-gradient(170deg,#1d5246 0%,#1b3c52 35%,var(--night) 70%)}
+#heroSnow{position:absolute;inset:0;z-index:1;pointer-events:none}
+.hero-copy{position:relative;z-index:3;padding:70px 0 70px 60px;align-self:center}
+.eyebrow{display:inline-block;border:2px solid #fbf3e4;border-radius:999px;padding:5px 14px;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:22px}
+h1{font-size:clamp(48px,7vw,92px);line-height:.92;margin:0 0 20px;letter-spacing:-2.5px}
+h1 .serif{color:var(--orange);letter-spacing:-1px}
+.lede{font-size:20px;color:#c9d6e2;max-width:28ch;margin:0 0 30px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.hero .btn.ghost{background:transparent;color:#fbf3e4;border-color:#fbf3e4;box-shadow:3px 3px 0 #fbf3e4}
+.hero-art{position:relative;z-index:2}
+.hill{position:absolute;left:-5%;right:-10%;bottom:-60px;height:190px;background:#f6fbfd;border-top:2px solid var(--ink);border-radius:50% 50% 0 0}
+.hill.back{left:-20%;right:40%;bottom:-40px;height:150px;background:#cfe3ee}
+#moose{position:absolute;bottom:60px;left:50%;width:340px;transform:translateX(-50%);cursor:pointer;z-index:2;
+  filter:drop-shadow(6px 6px 0 rgba(0,0,0,.25));transition:transform .2s}
+#moose:hover{transform:translateX(-50%) rotate(-2deg)}
+#moose.bounce{animation:bounce .35s}
+@keyframes bounce{50%{transform:translateX(-50%) translateY(-18px)}}
+.moon{position:absolute;top:56px;right:64px;width:74px;height:74px;border-radius:50%;background:#fbf3e4;border:2px solid var(--ink);
+  box-shadow:inset -14px -6px 0 #e6dcc6;z-index:1;cursor:pointer}
+
+/* marquee */
+.strip{overflow:hidden;border-block:2px solid var(--ink);background:var(--berry);color:#fbf3e4;padding:13px 0;font-weight:800;margin:56px 0;letter-spacing:.04em}
+.track{display:flex;width:max-content;animation:roll 28s linear infinite}
+.track span{padding-right:44px;white-space:nowrap}
+@keyframes roll{to{transform:translateX(-50%)}}
+
+h2{font-size:42px;margin:0 0 6px;letter-spacing:-1px}
+.sub{color:var(--muted);margin:0 0 28px;font-size:17px}
+
+/* products */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-bottom:70px}
+.card{background:var(--panel);border:2px solid var(--ink);border-radius:var(--stitch);box-shadow:var(--shadow)}
+.item{padding:18px;transition:transform .2s}
+.item:hover{transform:rotate(-1deg) translateY(-3px)}
+.ph{height:230px;border:2px solid var(--ink);border-radius:12px 4px 12px 4px;background:var(--ice);overflow:hidden;position:relative;margin-bottom:16px}
+.ph img{position:absolute;left:50%;top:50%;height:190%;transform:translate(-50%,-50%);mix-blend-mode:multiply}
+.ph .badge{position:absolute;top:10px;left:10px;background:var(--panel);border:2px solid var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800}
+.item h3{margin:0 0 2px;font-size:23px}
+.item p{margin:0 0 16px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;border-top:var(--seam);padding-top:14px}
+.price{font-weight:800;font-size:20px}
+
+/* advent */
+.calendar{padding:34px;margin-bottom:70px;background:var(--panel)}
+.days{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.day{aspect-ratio:1.15;border:2px solid var(--ink);border-radius:12px 4px 12px 4px;background:var(--ice);box-shadow:var(--shadow-sm);
+  font-family:Fraunces,serif;font-style:italic;font-weight:800;font-size:30px;color:var(--ink);cursor:pointer;
+  display:grid;place-items:center;transition:transform .15s}
+.day:hover:not(.locked){transform:rotate(-3deg)}
+.day.open{background:var(--orange);font-family:"Bricolage Grotesque";font-style:normal;font-size:15px;padding:8px;text-align:center}
+.day.locked{background:repeating-linear-gradient(45deg,var(--ice) 0 8px,#eef6fa 8px 16px);color:#9fb3c0;cursor:not-allowed;box-shadow:none}
+
+footer{border-top:var(--seam);padding:26px 0 50px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px}
+#tracks{letter-spacing:6px;opacity:.5;cursor:pointer;user-select:none}
+
+/* fx */
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,160px);z-index:30;background:var(--panel);
+  border:2px solid var(--ink);border-radius:var(--stitch);box-shadow:var(--shadow);padding:14px 22px;font-weight:800;
+  transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+#toast.show{transform:translate(-50%,0)}
+#eggs{position:fixed;top:16px;right:16px;z-index:30;background:var(--panel);border:2px solid var(--ink);
+  border-radius:999px;padding:6px 14px;font-weight:800;font-size:13px;box-shadow:var(--shadow-sm);display:none}
+#sleigh{position:absolute;top:150px;left:-380px;z-index:3;width:300px;pointer-events:none}
+#sleigh img{width:110px;transform:scaleX(-1)}
+#sleigh span{font-size:40px;vertical-align:top}
+#sleigh.go{animation:fly 5s linear forwards}
+@keyframes fly{to{left:115%;top:60px}}
+.burst{position:fixed;width:9px;height:9px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);pointer-events:none;z-index:25}
+body.blizzard .hero{animation:shake .25s infinite}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+
+@media(max-width:860px){
+  .hero{grid-template-columns:1fr;min-height:0}.hero-copy{padding:50px 30px 0}.hero-art{height:340px}
+  #moose{width:250px}.grid{grid-template-columns:1fr}.days{grid-template-columns:repeat(4,1fr)}nav ul{display:none}}
+</style>
+</head>
+<body>
+<div id="eggs">❄ 0/6</div>
+
+<div class="wrap">
+  <nav>
+    <div class="logo" id="logo">M<span class="o">o</span><span class="o">o</span>sify</div>
+    <ul><li><a href="../shop/">Shop</a></li><li><a href="../products/">OPhones</a></li><li><a href="../chat/">Talk to Moosy</a></li></ul>
+    <a class="btn ghost" href="../cart/">Cart (0)</a>
+  </nav>
+  <div class="icicles" id="icicles"></div>
+
+  <section class="hero" id="hero">
+    <canvas id="heroSnow"></canvas>
+    <div class="hero-copy">
+      <span class="eyebrow">Winter drop · 2026</span>
+      <h1>Cold out.<br><span class="serif">Warm deals.</span></h1>
+      <p class="lede">New OPhones, fresh out of the snow.</p>
+      <div class="cta">
+        <a class="btn" href="#drop">Shop the drop</a>
+        <button class="btn ghost" id="cocoa">Make cocoa</button>
+      </div>
+    </div>
+    <div class="hero-art">
+      <div class="moon" id="moon"></div>
+      <div class="hill back"></div>
+      <img src="../moosy-ceo-cutout.png" alt="Moosy" id="moose">
+      <div class="hill"></div>
+    </div>
+    <div id="sleigh"><img src="../moosy-ceo-cutout.png" alt=""><span>🛷</span></div>
+  </section>
+</div>
+
+<div class="strip"><div class="track">
+  <span>❄ FREE SHIPPING OVER $50</span><span>❄ OPHONE O6 BACK IN STOCK</span><span>❄ MOOSY IS NOT A REINDEER</span><span>❄ ORDER BY DEC 20</span>
+  <span>❄ FREE SHIPPING OVER $50</span><span>❄ OPHONE O6 BACK IN STOCK</span><span>❄ MOOSY IS NOT A REINDEER</span><span>❄ ORDER BY DEC 20</span>
+  <span>❄ FREE SHIPPING OVER $50</span><span>❄ OPHONE O6 BACK IN STOCK</span><span>❄ MOOSY IS NOT A REINDEER</span><span>❄ ORDER BY DEC 20</span>
+  <span>❄ FREE SHIPPING OVER $50</span><span>❄ OPHONE O6 BACK IN STOCK</span><span>❄ MOOSY IS NOT A REINDEER</span><span>❄ ORDER BY DEC 20</span>
+</div></div>
+
+<div class="wrap">
+  <section id="drop">
+    <h2>The <span class="serif">winter</span> drop</h2>
+    <p class="sub">Limited. Like daylight.</p>
+    <div class="grid">
+      <div class="card item"><div class="ph"><span class="badge">New</span><img src="../Ophones/O6/O6%20Front.jpg" alt="OPhone O6"></div><h3>OPhone O6</h3><p>Frost edition.</p><div class="row"><span class="price">$499</span><button class="btn">Add</button></div></div>
+      <div class="card item"><div class="ph"><img src="../Ophones/O5/O5%20Front.jpg" alt="OPhone O5"></div><h3>OPhone O5</h3><p>Northern lights.</p><div class="row"><span class="price">$399</span><button class="btn">Add</button></div></div>
+      <div class="card item"><div class="ph"><span class="badge">Last few</span><img src="../Ophones/O3/O3%20Front.jpg" alt="OPhone O3"></div><h3>OPhone O3</h3><p>Snow day.</p><div class="row"><span class="price">$249</span><button class="btn">Add</button></div></div>
+    </div>
+  </section>
+
+  <section class="card calendar">
+    <h2>Advent <span class="serif">calendar</span></h2>
+    <p class="sub">One door a day.</p>
+    <div class="days" id="days"></div>
+  </section>
+
+  <footer>
+    <span>© 2026 Moosify</span>
+    <span id="tracks" title="">🐾 🐾 🐾</span>
+  </footer>
+</div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+// hero snow
+const hero=$('hero'),cv=$('heroSnow'),cx=cv.getContext('2d');let W,H,wind=0,speed=1;
+function size(){const r=hero.getBoundingClientRect();W=cv.width=r.width;H=cv.height=r.height}size();addEventListener('resize',size);
+const flakes=Array.from({length:160},()=>({x:Math.random()*1400,y:Math.random()*700,r:Math.random()*2.4+.6,s:Math.random()*.7+.35,d:Math.random()*6}));
+hero.addEventListener('mousemove',e=>{const r=hero.getBoundingClientRect();wind=((e.clientX-r.left)/r.width-.5)*1.4});
+hero.addEventListener('mouseleave',()=>wind=0);
+(function tick(){cx.clearRect(0,0,W,H);cx.fillStyle='#fff';
+  for(const f of flakes){f.y+=f.s*speed;f.d+=.012;f.x+=Math.sin(f.d)*.35+wind*speed;
+    if(f.y>H){f.y=-4;f.x=Math.random()*W}if(f.x>W)f.x-=W;if(f.x<0)f.x+=W;
+    cx.globalAlpha=.5+f.r/5;cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill()}
+  requestAnimationFrame(tick)})();
+
+// eggs
+const found=new Set(),TOTAL=6;let tt;
+function toast(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function egg(id,msg){toast(msg);if(found.has(id))return;found.add(id);$('eggs').style.display='block';$('eggs').textContent=`❄ ${found.size}/${TOTAL}`;
+  if(found.size===TOTAL)setTimeout(()=>toast('All six. Code: SNOWMOOSE'),2800)}
+function burst(x,y,n=24){for(let i=0;i<n;i++){const b=document.createElement('div');b.className='burst';b.style.left=x+'px';b.style.top=y+'px';document.body.appendChild(b);
+  const a=Math.random()*6.3,d=60+Math.random()*120;b.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+60}px)`,opacity:0}],{duration:900,easing:'ease-out'}).onfinish=()=>b.remove()}}
+
+// 1. boop Moosy 5x → he sneezes snow
+let boops=0;$('moose').onclick=e=>{const m=$('moose');m.classList.remove('bounce');void m.offsetWidth;m.classList.add('bounce');
+  if(++boops===5){boops=0;burst(e.clientX,e.clientY,40);egg('sneeze','Achoo. Bless you, Moosy.')}};
+
+// 2. Konami → aurora
+const K=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];let ki=0,typed='';
+addEventListener('keydown',e=>{const key=e.key.length===1?e.key.toLowerCase():e.key;
+  ki=key===K[ki]?ki+1:(key===K[0]?1:0);if(ki===K.length){ki=0;hero.classList.toggle('aurora');egg('aurora','Northern lights: on.')}
+  if(key.length!==1)return;typed=(typed+key).slice(-10);
+  if(typed.endsWith('moo')){moo();egg('moo','MOOOOO.')}                       // 3
+  if(typed.endsWith('sleigh')){const s=$('sleigh');s.classList.remove('go');void s.offsetWidth;s.classList.add('go');egg('sleigh','Not a reindeer. Still delivering.')} // 4
+});
+function moo(){try{const a=new AudioContext(),o=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();o.type='sawtooth';f.type='lowpass';f.frequency.value=700;
+  o.frequency.setValueAtTime(150,a.currentTime);o.frequency.linearRampToValueAtTime(100,a.currentTime+1.1);
+  g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(.25,a.currentTime+.15);g.gain.linearRampToValueAtTime(0,a.currentTime+1.2);
+  o.connect(f).connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.3)}catch(e){}}
+
+// 5. hold cocoa → blizzard
+let hold;const cocoa=$('cocoa');let held=false;
+const start=()=>{held=false;hold=setTimeout(()=>{held=true;speed=5;document.body.classList.add('blizzard');egg('blizzard','Blizzard!');
+  setTimeout(()=>{speed=1;document.body.classList.remove('blizzard')},4000)},1200)};
+const stop=()=>clearTimeout(hold);
+cocoa.addEventListener('pointerdown',start);['pointerup','pointerleave'].forEach(t=>cocoa.addEventListener(t,stop));
+cocoa.onclick=()=>{if(!held)toast('☕ Too hot. Hold it a while.')};
+
+// 6. knock down every icicle
+const ic=$('icicles');let left=0;for(let i=0;i<14;i++){const d=document.createElement('div');d.className='icicle';left++;
+  d.onclick=()=>{if(d.classList.contains('fall'))return;d.classList.add('fall');if(--left===0)egg('icicles','Gutters cleared.')};ic.appendChild(d)}
+
+// small extras (not counted)
+$('moon').onclick=()=>toast('It’s cheese. Don’t tell anyone.');
+$('logo').ondblclick=()=>document.querySelectorAll('.logo .o').forEach((o,i)=>o.style.transform=o.style.transform?'':`rotate(${i?-360:360}deg)`);
+$('tracks').onclick=()=>toast('Moosy went that way →');
+
+// advent
+const gifts=['Free sticker','Cocoa break','Wool socks','10% off cases','Snow day','Free shipping','Moosy wallpaper','Double points','Free gift wrap','Mystery box','Hot cider','24% off everything'];
+const now=new Date(),today=now.getMonth()===11?now.getDate():0;
+for(let d=13;d<=24;d++){const b=document.createElement('button');b.className='day';b.textContent=d;const locked=d>today;if(locked)b.classList.add('locked');
+  b.onclick=()=>{if(locked){toast('No peeking.');return}if(b.classList.contains('open'))return;b.classList.add('open');b.textContent=gifts[d-13];
+    const r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,12)};$('days').appendChild(b)}
+</script>
+</body>
+</html>
