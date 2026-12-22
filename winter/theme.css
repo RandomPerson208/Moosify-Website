@@ -1,0 +1,52 @@
+/* Moosify winter theme. Loaded by index.html Dec 1 – Jan 25. Everything is scoped to html.winter. */
+html.winter { --night: #1b2836; --ice: #dcedf5; --berry: #c13b3f; }
+
+/* icicles under the header */
+html.winter .site-header { overflow: visible; }
+.w-icicles { position: absolute; left: 0; right: 0; top: 100%; height: 0; display: flex; justify-content: space-around; padding: 0 4%; pointer-events: none; }
+.w-icicle { pointer-events: auto; width: 14px; height: 22px; margin-top: -1px; background: var(--ice); cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform .2s;
+  filter: drop-shadow(0 2px 0 var(--ink)); }
+.w-icicle:nth-child(3n) { height: 30px; } .w-icicle:nth-child(4n+1) { height: 16px; }
+.w-icicle:hover { transform: scaleY(1.15); }
+.w-icicle.fall { animation: w-fall .8s ease-in forwards; }
+@keyframes w-fall { to { transform: translateY(500px) rotate(25deg); opacity: 0; } }
+
+/* hero: swash goes icy */
+html.winter .hero h1 .swash { color: var(--berry);
+  background: linear-gradient(transparent 64%, var(--ice) 64%, var(--ice) 90%, transparent 90%); }
+
+/* hero card becomes a night scene */
+html.winter .hero-card { background: var(--night); transition: background .8s; }
+html.winter .hero-card.w-aurora { background: linear-gradient(170deg, #1d5246 0%, #1b3c52 40%, var(--night) 75%); }
+html.winter .hero-card::before { border-color: rgba(251, 243, 228, .28); z-index: 3; }
+.w-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.w-moon { position: absolute; top: 34px; right: 40px; width: 64px; height: 64px; border-radius: 50%; z-index: 1;
+  background: #fbf3e4; border: 2px solid var(--ink); box-shadow: inset -12px -5px 0 #e6dcc6; cursor: pointer; }
+.w-hill { position: absolute; left: -10%; right: -10%; bottom: 0; height: 46%; background: #f6fbfd;
+  border-top: 2px solid var(--ink); border-radius: 50% 50% 0 0 / 30% 30% 0 0; z-index: 0; }
+html.winter .hero-moose { cursor: pointer; }
+html.winter .hero-moose.w-bounce { animation: w-bounce .35s; }
+@keyframes w-bounce { 50% { transform: translateY(-20px); } }
+.w-sleigh { position: absolute; top: 90px; left: -260px; z-index: 2; pointer-events: none; font-size: 40px; white-space: nowrap; }
+.w-sleigh img { width: 90px; vertical-align: middle; transform: scaleX(-1); }
+.w-sleigh.go { animation: w-fly 5s linear forwards; }
+@keyframes w-fly { to { left: 115%; top: 30px; } }
+
+/* red banner after the hero */
+.w-strip { overflow: hidden; border-block: 2px solid var(--ink); background: var(--berry); color: #fbf3e4;
+  padding: 13px 0; font-weight: 800; letter-spacing: .04em; }
+.w-track { display: flex; width: max-content; animation: w-roll 28s linear infinite; }
+.w-track span { padding-right: 44px; white-space: nowrap; }
+@keyframes w-roll { to { transform: translateX(-50%); } }
+
+/* fx */
+.w-toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 160px); z-index: 100; background: var(--panel);
+  border: 2px solid var(--ink); border-radius: 18px 6px 18px 6px; box-shadow: var(--shadow); padding: 14px 22px; font-weight: 800;
+  transition: transform .35s cubic-bezier(.3, 1.5, .5, 1); }
+.w-toast.show { transform: translate(-50%, 0); }
+.w-eggs { position: fixed; bottom: 16px; right: 16px; z-index: 100; background: var(--panel); border: 2px solid var(--ink);
+  border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 13px; box-shadow: var(--shadow-sm); display: none; }
+.w-burst { position: fixed; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); pointer-events: none; z-index: 99; }
+html.w-blizzard .hero-card { animation: w-shake .25s infinite; }
+@keyframes w-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }

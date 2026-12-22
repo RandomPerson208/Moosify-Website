@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <script>
-    // Winter season (Dec 1 – Jan 25): show the winter front page. ?home skips it.
+    // Winter theme (Dec 1 – Jan 25). The theme itself lives in /winter/.
     (function () {
-      var d = new Date(), m = d.getMonth(), day = d.getDate();
-      var winter = m === 11 || (m === 0 && day <= 25);
-      if (winter && !/[?&]home\b/.test(location.search)) location.replace("/winter/");
+      var d = new Date(), m = d.getMonth();
+      if (!(m === 11 || (m === 0 && d.getDate() <= 25)) || /[?&]nowinter\b/.test(location.search)) return;
+      document.documentElement.classList.add("winter");
+      document.write('<link rel="stylesheet" href="/winter/theme.css"><script src="/winter/theme.js" defer><\/script>');
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
