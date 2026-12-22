@@ -3,12 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <script>
-    // Winter theme (Dec 1 – Jan 25). The theme itself lives in /winter/.
+    // Seasonal themes. Each season is a folder with theme.css + theme.js.
+    // Dates repeat every year; outside every range the normal homepage shows.
+    // To add one: make the folder, add a line here. ?season=none turns it off, ?season=winter forces one.
     (function () {
-      var d = new Date(), m = d.getMonth();
-      if (!(m === 11 || (m === 0 && d.getDate() <= 25)) || /[?&]nowinter\b/.test(location.search)) return;
-      document.documentElement.classList.add("winter");
-      document.write('<link rel="stylesheet" href="/winter/theme.css"><script src="/winter/theme.js" defer><\/script>');
+      var SEASONS = [
+        { name: "winter", from: "12-01", to: "01-25" }
+      ];
+      var forced = (location.search.match(/[?&]season=([\w-]+)/) || [])[1];
+      var d = new Date(), today = ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      var on = SEASONS.filter(function (s) {
+        if (forced) return s.name === forced;
+        return s.from <= s.to ? today >= s.from && today <= s.to : today >= s.from || today <= s.to;
+      })[0];
+      if (!on) return;
+      document.documentElement.classList.add(on.name);
+      document.write('<link rel="stylesheet" href="/' + on.name + '/theme.css"><script src="/' + on.name + '/theme.js" defer><\/script>');
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
