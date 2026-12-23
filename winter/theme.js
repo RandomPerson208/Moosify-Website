@@ -90,56 +90,80 @@
   });
   // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until he lands.
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let landing, land = null;
+  let landing, land = null, flight = [], off = true;
   function launch() {
+    clearTimeout(landing);
     if (inner) {
       const glide = moose.getAnimations().find((a) => a.animationName === "w-glide");
       if (!glide) return; // parked: visitor turned animations off
-      clearTimeout(landing); moose.classList.remove("w-bounce"); moose.classList.add("w-launch"); glide.updatePlaybackRate(4);
+      moose.classList.remove("w-bounce"); moose.classList.add("w-launch"); glide.updatePlaybackRate(4);
       landing = setTimeout(() => { moose.classList.remove("w-launch"); glide.updatePlaybackRate(1); }, 4000);
       return;
     }
-    if (land || still.matches) return;
+    if (still.matches) return;
+    if (land) { // already up: a burst of speed
+      const rate = (r) => flight.forEach((a) => a.updatePlaybackRate(r));
+      rate(3); landing = setTimeout(() => rate(1), 2500);
+      return;
+    }
     const sleigh = document.createElement("div"); sleigh.className = "w-sleigh"; sleigh.setAttribute("aria-hidden", "true");
     sleigh.innerHTML = `<div class="w-say">Me a crazy moose!</div><div class="w-turn">${RIDE}</div>`;
+    const m = moose.getBoundingClientRect(), seen = m.bottom > 0 && m.top < innerHeight;
+    const spot = seen ? [m.x + m.width / 2 - 85, m.y + m.height / 2 - 56] : [innerWidth * .3, innerHeight / 2];
     moose.classList.add("w-away"); document.body.appendChild(sleigh);
 
-    // One lap of the screen: off the card, along the top, down the left, along the bottom, up the right, through the middle, home.
-    const L = 10, R = innerWidth - 190, T = 120, B = innerHeight - 130, X = (L + R) / 2, Y = (T + B) / 2;
-    const m = moose.getBoundingClientRect(), seen = m.bottom > 0 && m.top < innerHeight;
-    const from = seen ? [m.x + m.width / 2 - 85, m.y + m.height / 2 - 56] : [-200, Y], to = seen ? from : [innerWidth + 20, T];
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", `M${from} C${from[0]},${T} ${R},${T} ${X},${T} S${L},${T} ${L},${Y} S${L},${B} ${X},${B} S${R},${B} ${R},${Y} S${R},${T} ${X},${Y} S${to[0]},${to[1] + 60} ${to}`);
-    const N = 120, len = path.getTotalLength(), move = [], turn = []; let way = 1;
-    for (let i = 0; i <= N; i++) {
-      const p = path.getPointAtLength(len * i / N), q = path.getPointAtLength(len * Math.min(i + 1, N) / N), dx = q.x - p.x, dy = q.y - p.y;
-      if (Math.abs(dx) > Math.abs(dy) * .4) way = Math.sign(dx); // sleigh faces where it's going
-      const tilt = Math.max(-35, Math.min(35, Math.atan2(dy, Math.abs(dx)) * 57.3)), flip = 360 * Math.max(0, Math.min(1, (i / N - .42) / .12));
-      move.push({ transform: `translate(${p.x}px, ${p.y}px)` });
-      turn.push({ transform: `scaleX(${way}) rotate(${tilt - flip}deg)` });
-    }
-    sleigh.lastChild.animate(turn, 9000);
-    land = () => { land = null; sleigh.remove(); moose.classList.remove("w-away"); };
-    sleigh.animate(move, 9000).onfinish = () => land && land();
+    // One lap of the screen: up, along the top, down the left, along the bottom, up the right, through the middle, back where he began.
+    // It ends climbing and starts climbing, so the browser can repeat it forever without a visible join.
+    const course = () => {
+      const L = 10, R = innerWidth - 190, T = 120, B = innerHeight - 130, X = (L + R) / 2, Y = (T + B) / 2;
+      const x = Math.max(L, Math.min(R, spot[0])), y = Math.max(T, Math.min(B, spot[1]));
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M${x},${y} C${x},${T} ${R},${T} ${X},${T} S${L},${T} ${L},${Y} S${L},${B} ${X},${B} S${R},${B} ${R},${Y} S${R},${T} ${X},${Y} S${x},${y + 60} ${x},${y}`);
+      const N = 120, len = path.getTotalLength(), at = Array.from({ length: N + 1 }, (_, i) => path.getPointAtLength(len * i / N)), move = [], turn = [];
+      let way = Math.sign(x - X) || 1; // he comes home from the middle, so start the lap facing the same way
+      at.forEach((p, i) => {
+        const k = Math.min(i, N - 1), dx = at[k + 1].x - at[k].x, dy = at[k + 1].y - at[k].y;
+        if (Math.abs(dx) > Math.abs(dy) * .4) way = Math.sign(dx); // sleigh faces where it's going
+        const tilt = Math.max(-35, Math.min(35, Math.atan2(dy, Math.abs(dx)) * 57.3)), flip = 360 * Math.max(0, Math.min(1, (i / N - .42) / .12));
+        move.push({ transform: `translate(${p.x}px, ${p.y}px)` });
+        turn.push({ transform: `scaleX(${way}) rotate(${tilt - flip}deg)` });
+      });
+      return [move, turn];
+    };
+    const time = { duration: 9000, iterations: off ? 1 : Infinity }, [move, turn] = course();
+    flight = [sleigh.animate(move, time), sleigh.lastChild.animate(turn, time)];
+    const refit = () => course().forEach((frames, i) => flight[i].effect.setKeyframes(frames)); // window changed size mid-flight
+    addEventListener("resize", refit);
+    land = () => {
+      land = null; clearTimeout(landing); removeEventListener("resize", refit);
+      flight.forEach((a) => a.cancel()); flight = []; sleigh.remove(); moose.classList.remove("w-away");
+    };
+    flight[0].onfinish = () => land && land();
   }
 
-  // Home: he takes off by himself, rests 30s between laps, and stays put once you scroll past him.
-  // The button stops him (even mid-air) and is remembered. No flights at all if the device asks for less motion.
+  // Home: he takes off by himself and keeps flying until he's paused or you go to another page.
+  // The button stops him mid-air, is remembered, and follows you down the page. No flights at all if the device asks for less motion.
   if (!inner && !still.matches) {
     const KEY = "moosify-sleigh", btn = document.createElement("button");
-    let off = false, next; try { off = localStorage.getItem(KEY) === "off"; } catch (_) {}
-    const plan = (ms) => { clearTimeout(next); if (!off) next = setTimeout(fly, ms); };
-    const fly = () => {
-      const m = moose.getBoundingClientRect();
-      if (document.hidden || m.bottom <= 0 || m.top >= innerHeight) return plan(3000);
-      launch(); plan(39000);
+    let next; off = false; try { off = localStorage.getItem(KEY) === "off"; } catch (_) {}
+    const stop = () => { clearTimeout(next); if (land) land(); };
+    const plan = (ms) => {
+      clearTimeout(next);
+      next = setTimeout(() => {
+        if (off || home.hidden || still.matches) return;
+        if (land) flight.forEach((a) => a.effect.updateTiming({ iterations: Infinity })); else launch();
+      }, ms);
     };
     const label = () => { btn.textContent = off ? "Start sleigh" : "Pause sleigh"; };
     btn.type = "button"; btn.className = "w-pause"; label(); card.appendChild(btn);
     btn.addEventListener("click", () => {
       off = !off; label(); try { localStorage.setItem(KEY, off ? "off" : "on"); } catch (_) {}
-      if (off) { clearTimeout(next); if (land) land(); } else plan(300);
+      if (off) stop(); else plan(300);
     });
+    still.addEventListener("change", () => { if (still.matches) stop(); else plan(300); });
+    new MutationObserver(() => { if (home.hidden) stop(); else plan(300); }).observe(home, { attributes: true, attributeFilter: ["hidden"] });
+    // the moon sits level with the button, so once it scrolls away the button moves to the corner of the screen
+    new IntersectionObserver(([e]) => btn.classList.toggle("w-dock", e.intersectionRatio < .6), { threshold: .6, rootMargin: `-${header.offsetHeight}px 0px 0px` }).observe(moon);
     plan(2500);
   }
   function moo() {

@@ -34,6 +34,7 @@ html.winter .hero-moose.w-away { opacity: 0; transition: none; pointer-events: n
 .w-turn { position: absolute; inset: 0; }
 .w-pause { position: absolute; top: 28px; left: 28px; z-index: 4; min-height: 36px; padding: 6px 14px; background: var(--panel); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 12px 5px 12px 5px; font-size: 14px; font-weight: 800; }
+.w-pause.w-dock { position: fixed; top: auto; left: 16px; bottom: 16px; z-index: 95; box-shadow: var(--shadow-sm); }
 .w-pause:hover { background: var(--ice); }
 .w-pause:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
 .w-say { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 6px; white-space: nowrap; background: var(--panel);
