@@ -5,18 +5,21 @@
   let card = $(".hero-card"), moose = $(".hero-moose");
   if (!card || !moose) return;
 
+  // Moosy in his sleigh
+  const RIDE = `<div class="w-ride"><img src="/moosy-ceo-cutout.png" alt="">
+    <svg viewBox="0 0 180 72" aria-hidden="true" fill="none" stroke="#2b1d14" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 48v16M112 48v16" stroke-width="5"/>
+      <path d="M14 64H146C168 64 174 46 162 40" stroke-width="7"/><path d="M14 64H146C168 64 174 46 162 40" stroke="#f0b429" stroke-width="3"/>
+      <path d="M12 6C24 2 32 10 36 20H112C130 20 132 4 148 4C162 4 164 20 152 20C148 20 146 16 149 13C140 14 142 50 118 50H42C22 50 18 28 12 6Z" fill="#c13b3f"/>
+      <path d="M38 29H116" stroke="#fbf3e4" stroke-dasharray="5 5" stroke-width="2"/>
+    </svg></div>`;
+
   // Every page but home hides the hero, so those get a slim band with the same scene.
   const inner = home.hidden;
   if (inner) {
     card = document.createElement("div"); card.className = "w-band";
     moose = document.createElement("div"); moose.className = "w-band-moose";
-    moose.innerHTML = `<div class="w-ride"><img src="/moosy-ceo-cutout.png" alt="">
-      <svg viewBox="0 0 180 72" aria-hidden="true" fill="none" stroke="#2b1d14" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M48 48v16M112 48v16" stroke-width="5"/>
-        <path d="M14 64H146C168 64 174 46 162 40" stroke-width="7"/><path d="M14 64H146C168 64 174 46 162 40" stroke="#f0b429" stroke-width="3"/>
-        <path d="M12 6C24 2 32 10 36 20H112C130 20 132 4 148 4C162 4 164 20 152 20C148 20 146 16 149 13C140 14 142 50 118 50H42C22 50 18 28 12 6Z" fill="#c13b3f"/>
-        <path d="M38 29H116" stroke="#fbf3e4" stroke-dasharray="5 5" stroke-width="2"/>
-      </svg></div>`;
+    moose.innerHTML = RIDE;
     card.appendChild(moose); $("main").prepend(card);
   }
 
@@ -24,8 +27,6 @@
   const cv = document.createElement("canvas"); cv.className = "w-snow"; card.prepend(cv);
   const hill = document.createElement("div"); hill.className = "w-hill"; card.prepend(hill);
   const moon = document.createElement("div"); moon.className = "w-moon"; card.appendChild(moon);
-  const sleigh = document.createElement("div"); sleigh.className = "w-sleigh";
-  sleigh.innerHTML = '<img src="/moosy-ceo-cutout.png" alt="">🛷'; card.appendChild(sleigh);
 
   const strip = document.createElement("div"); strip.className = "w-strip";
   const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER", "❄ ORDER BEFORE MOOSY CLAUS LEAVES TOWN"];
@@ -85,8 +86,23 @@
     if (key.length !== 1) return;
     typed = (typed + key).slice(-10);
     if (typed.endsWith("moo")) { moo(); egg("moo", "MOOOOO."); }
-    if (typed.endsWith("sleigh")) { sleigh.classList.remove("go"); void sleigh.offsetWidth; sleigh.classList.add("go"); egg("sleigh", "Not a reindeer. Still delivering."); }
+    if (typed.endsWith("sleigh")) { launch(); egg("sleigh", "Not a reindeer. Still delivering."); }
   });
+  // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until it's gone by.
+  let landing;
+  function launch() {
+    if (inner) {
+      const glide = moose.getAnimations().find((a) => a.animationName === "w-glide");
+      if (!glide) return; // parked: visitor turned animations off
+      clearTimeout(landing); moose.classList.remove("w-bounce"); moose.classList.add("w-launch"); glide.updatePlaybackRate(4);
+      landing = setTimeout(() => { moose.classList.remove("w-launch"); glide.updatePlaybackRate(1); }, 4000);
+      return;
+    }
+    if ($(".w-sleigh")) return;
+    const sleigh = document.createElement("div"); sleigh.className = "w-sleigh"; sleigh.innerHTML = RIDE;
+    moose.classList.add("w-away"); card.appendChild(sleigh);
+    sleigh.addEventListener("animationend", () => { sleigh.remove(); moose.classList.remove("w-away"); });
+  }
   function moo() {
     try {
       const a = new AudioContext(), o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;

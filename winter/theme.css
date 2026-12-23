@@ -28,9 +28,9 @@ html.winter .hero-card::before { border-color: rgba(251, 243, 228, .28); z-index
 html.winter .hero-moose { cursor: pointer; }
 html.winter .hero-moose.w-bounce { animation: w-bounce .35s; }
 @keyframes w-bounce { 50% { transform: translateY(-20px); } }
-.w-sleigh { position: absolute; top: 90px; left: -260px; z-index: 2; pointer-events: none; font-size: 40px; white-space: nowrap; }
-.w-sleigh img { width: 90px; vertical-align: middle; transform: scaleX(-1); }
-.w-sleigh.go { animation: w-fly 5s linear forwards; }
+html.winter .hero-moose { transition: opacity .3s; }
+html.winter .hero-moose.w-away { opacity: 0; pointer-events: none; }
+.w-sleigh { position: absolute; top: 150px; left: -180px; width: 170px; height: 112px; z-index: 2; pointer-events: none; animation: w-fly 5s linear forwards; }
 @keyframes w-fly { to { left: 115%; top: 30px; } }
 
 /* inner pages: slim night scene under the header, icy page titles */
@@ -38,10 +38,9 @@ html.winter .hero-moose.w-bounce { animation: w-bounce .35s; }
 .w-band.w-aurora { background: linear-gradient(170deg, #1d5246 0%, #1b3c52 40%, var(--night) 75%); }
 .w-band .w-moon { top: 36px; right: 12%; width: 48px; height: 48px; }
 .w-band .w-hill { left: -60%; right: -60%; top: 88px; bottom: auto; height: 300px; border: 2px solid var(--ink); border-radius: 50%; }
-.w-band .w-sleigh { top: 50px; }
 /* glides left to right and loops; starts already in view, pauses under the mouse so it can be booped */
 .w-band-moose { position: absolute; left: -180px; bottom: 6px; width: 170px; height: 112px; z-index: 2; cursor: pointer; animation: w-glide 16s linear -3.5s infinite; }
-.w-band-moose:hover { animation-play-state: paused; }
+.w-band-moose:not(.w-launch):hover { animation-play-state: paused; }
 @keyframes w-glide { to { transform: translateX(calc(100vw + 180px)); } }
 .w-ride { position: absolute; inset: 0; transform-origin: 50% 100%; animation: w-ride 2.4s ease-in-out infinite; }
 .w-ride img { position: absolute; left: 42px; top: 0; height: 88px; width: auto; }
@@ -49,6 +48,8 @@ html.winter .hero-moose.w-bounce { animation: w-bounce .35s; }
 @keyframes w-ride { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
 @media (prefers-reduced-motion: reduce) { .w-ride { animation: none; } .w-band-moose { animation: none; left: 12%; } }
 .w-band-moose.w-bounce .w-ride { animation: w-bounce .35s, w-ride 2.4s ease-in-out .35s infinite; }
+.w-band-moose.w-launch .w-ride { animation: w-launch 4s ease-in-out; }
+@keyframes w-launch { 15%, 80% { transform: translateY(-24px) rotate(-7deg); } }
 html.winter .route-heading h1, html.winter .detail-content h1, html.winter .chat-page-header h1,
 html.winter .route-page .modal-head h2, html.winter .lab-page-head h1 { color: var(--berry); }
 
