@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
 
+# Both backend deploys update the same Worker, so they share one line and take turns.
+concurrency:
+  group: moosify-worker-deploy
+  queue: max
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
