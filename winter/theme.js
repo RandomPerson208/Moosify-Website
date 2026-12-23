@@ -88,7 +88,7 @@
     if (typed.endsWith("moo")) { moo(); egg("moo", "MOOOOO."); }
     if (typed.endsWith("sleigh")) { launch(); egg("sleigh", "Not a reindeer. Still delivering."); }
   });
-  // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until it's gone by.
+  // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until he lands.
   let landing;
   function launch() {
     if (inner) {
@@ -98,10 +98,27 @@
       landing = setTimeout(() => { moose.classList.remove("w-launch"); glide.updatePlaybackRate(1); }, 4000);
       return;
     }
-    if ($(".w-sleigh")) return;
-    const sleigh = document.createElement("div"); sleigh.className = "w-sleigh"; sleigh.innerHTML = RIDE;
-    moose.classList.add("w-away"); card.appendChild(sleigh);
-    sleigh.addEventListener("animationend", () => { sleigh.remove(); moose.classList.remove("w-away"); });
+    if ($(".w-sleigh") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const sleigh = document.createElement("div"); sleigh.className = "w-sleigh";
+    sleigh.innerHTML = `<div class="w-say">Me a crazy moose!</div><div class="w-turn">${RIDE}</div>`;
+    moose.classList.add("w-away"); document.body.appendChild(sleigh);
+
+    // One lap of the screen: off the card, along the top, down the left, along the bottom, up the right, through the middle, home.
+    const L = 10, R = innerWidth - 190, T = 120, B = innerHeight - 130, X = (L + R) / 2, Y = (T + B) / 2;
+    const m = moose.getBoundingClientRect(), seen = m.bottom > 0 && m.top < innerHeight;
+    const from = seen ? [m.x + m.width / 2 - 85, m.y + m.height / 2 - 56] : [-200, Y], to = seen ? from : [innerWidth + 20, T];
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", `M${from} C${from[0]},${T} ${R},${T} ${X},${T} S${L},${T} ${L},${Y} S${L},${B} ${X},${B} S${R},${B} ${R},${Y} S${R},${T} ${X},${Y} S${to[0]},${to[1] + 60} ${to}`);
+    const N = 120, len = path.getTotalLength(), move = [], turn = []; let way = 1;
+    for (let i = 0; i <= N; i++) {
+      const p = path.getPointAtLength(len * i / N), q = path.getPointAtLength(len * Math.min(i + 1, N) / N), dx = q.x - p.x, dy = q.y - p.y;
+      if (Math.abs(dx) > Math.abs(dy) * .4) way = Math.sign(dx); // sleigh faces where it's going
+      const tilt = Math.max(-35, Math.min(35, Math.atan2(dy, Math.abs(dx)) * 57.3)), flip = 360 * Math.max(0, Math.min(1, (i / N - .42) / .12));
+      move.push({ transform: `translate(${p.x}px, ${p.y}px)` });
+      turn.push({ transform: `scaleX(${way}) rotate(${tilt - flip}deg)` });
+    }
+    sleigh.lastChild.animate(turn, 9000);
+    sleigh.animate(move, 9000).onfinish = () => { sleigh.remove(); moose.classList.remove("w-away"); };
   }
   function moo() {
     try {
