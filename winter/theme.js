@@ -9,7 +9,14 @@
   const inner = home.hidden;
   if (inner) {
     card = document.createElement("div"); card.className = "w-band";
-    moose = document.createElement("img"); moose.className = "w-band-moose"; moose.src = "/moosy-ceo-cutout.png"; moose.alt = "";
+    moose = document.createElement("div"); moose.className = "w-band-moose";
+    moose.innerHTML = `<div class="w-ride"><img src="/moosy-ceo-cutout.png" alt="">
+      <svg viewBox="0 0 180 72" aria-hidden="true" fill="none" stroke="#2b1d14" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M48 48v16M112 48v16" stroke-width="5"/>
+        <path d="M14 64H146C168 64 174 46 162 40" stroke-width="7"/><path d="M14 64H146C168 64 174 46 162 40" stroke="#f0b429" stroke-width="3"/>
+        <path d="M12 6C24 2 32 10 36 20H112C130 20 132 4 148 4C162 4 164 20 152 20C148 20 146 16 149 13C140 14 142 50 118 50H42C22 50 18 28 12 6Z" fill="#c13b3f"/>
+        <path d="M38 29H116" stroke="#fbf3e4" stroke-dasharray="5 5" stroke-width="2"/>
+      </svg></div>`;
     card.appendChild(moose); $("main").prepend(card);
   }
 
