@@ -89,7 +89,8 @@
     if (typed.endsWith("sleigh")) { launch(); egg("sleigh", "Not a reindeer. Still delivering."); }
   });
   // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until he lands.
-  let landing;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let landing, land = null;
   function launch() {
     if (inner) {
       const glide = moose.getAnimations().find((a) => a.animationName === "w-glide");
@@ -98,8 +99,8 @@
       landing = setTimeout(() => { moose.classList.remove("w-launch"); glide.updatePlaybackRate(1); }, 4000);
       return;
     }
-    if ($(".w-sleigh") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const sleigh = document.createElement("div"); sleigh.className = "w-sleigh";
+    if (land || still.matches) return;
+    const sleigh = document.createElement("div"); sleigh.className = "w-sleigh"; sleigh.setAttribute("aria-hidden", "true");
     sleigh.innerHTML = `<div class="w-say">Me a crazy moose!</div><div class="w-turn">${RIDE}</div>`;
     moose.classList.add("w-away"); document.body.appendChild(sleigh);
 
@@ -118,7 +119,28 @@
       turn.push({ transform: `scaleX(${way}) rotate(${tilt - flip}deg)` });
     }
     sleigh.lastChild.animate(turn, 9000);
-    sleigh.animate(move, 9000).onfinish = () => { sleigh.remove(); moose.classList.remove("w-away"); };
+    land = () => { land = null; sleigh.remove(); moose.classList.remove("w-away"); };
+    sleigh.animate(move, 9000).onfinish = () => land && land();
+  }
+
+  // Home: he takes off by himself, rests 30s between laps, and stays put once you scroll past him.
+  // The button stops him (even mid-air) and is remembered. No flights at all if the device asks for less motion.
+  if (!inner && !still.matches) {
+    const KEY = "moosify-sleigh", btn = document.createElement("button");
+    let off = false, next; try { off = localStorage.getItem(KEY) === "off"; } catch (_) {}
+    const plan = (ms) => { clearTimeout(next); if (!off) next = setTimeout(fly, ms); };
+    const fly = () => {
+      const m = moose.getBoundingClientRect();
+      if (document.hidden || m.bottom <= 0 || m.top >= innerHeight) return plan(3000);
+      launch(); plan(39000);
+    };
+    const label = () => { btn.textContent = off ? "Start sleigh" : "Pause sleigh"; };
+    btn.type = "button"; btn.className = "w-pause"; label(); card.appendChild(btn);
+    btn.addEventListener("click", () => {
+      off = !off; label(); try { localStorage.setItem(KEY, off ? "off" : "on"); } catch (_) {}
+      if (off) { clearTimeout(next); if (land) land(); } else plan(300);
+    });
+    plan(2500);
   }
   function moo() {
     try {
