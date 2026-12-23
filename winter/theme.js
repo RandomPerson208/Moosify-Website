@@ -21,7 +21,7 @@
   sleigh.innerHTML = '<img src="/moosy-ceo-cutout.png" alt="">🛷'; card.appendChild(sleigh);
 
   const strip = document.createElement("div"); strip.className = "w-strip";
-  const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER", "❄ ORDER BY DEC 20"];
+  const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER", "❄ ORDER BEFORE MOOSY CLAUS LEAVES TOWN"];
   strip.innerHTML = '<div class="w-track">' + Array(4).fill(msgs.map((m) => `<span>${m}</span>`).join("")).join("") + "</div>";
   if (inner) $(".footer").before(strip); else hero.after(strip);
 
