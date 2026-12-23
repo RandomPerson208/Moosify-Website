@@ -39,13 +39,16 @@ html.winter .hero-moose.w-bounce { animation: w-bounce .35s; }
 .w-band .w-moon { top: 36px; right: 12%; width: 48px; height: 48px; }
 .w-band .w-hill { left: -60%; right: -60%; top: 88px; bottom: auto; height: 300px; border: 2px solid var(--ink); border-radius: 50%; }
 .w-band .w-sleigh { top: 50px; }
-.w-band-moose { position: absolute; left: 12%; bottom: 6px; width: 170px; height: 112px; z-index: 1; cursor: pointer; }
+/* glides left to right and loops; starts already in view, pauses under the mouse so it can be booped */
+.w-band-moose { position: absolute; left: -180px; bottom: 6px; width: 170px; height: 112px; z-index: 2; cursor: pointer; animation: w-glide 16s linear -3.5s infinite; }
+.w-band-moose:hover { animation-play-state: paused; }
+@keyframes w-glide { to { transform: translateX(calc(100vw + 180px)); } }
 .w-ride { position: absolute; inset: 0; transform-origin: 50% 100%; animation: w-ride 2.4s ease-in-out infinite; }
 .w-ride img { position: absolute; left: 42px; top: 0; height: 88px; width: auto; }
 .w-ride svg { position: absolute; left: 0; bottom: 0; width: 100%; }
 @keyframes w-ride { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
-@media (prefers-reduced-motion: reduce) { .w-ride { animation: none; } }
-.w-band-moose.w-bounce { animation: w-bounce .35s; }
+@media (prefers-reduced-motion: reduce) { .w-ride { animation: none; } .w-band-moose { animation: none; left: 12%; } }
+.w-band-moose.w-bounce .w-ride { animation: w-bounce .35s, w-ride 2.4s ease-in-out .35s infinite; }
 html.winter .route-heading h1, html.winter .detail-content h1, html.winter .chat-page-header h1,
 html.winter .route-page .modal-head h2, html.winter .lab-page-head h1 { color: var(--berry); }
 
