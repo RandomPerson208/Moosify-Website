@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,10 @@ const publicRoots = new Set([
   "assets", "Ophones", "products", "shop", "features", "login", "chat",
   "cart", "checkout", "mobile-lab"
 ]);
+// Seasonal theme folders (any top-level folder holding a theme.css, e.g. winter/)
+for (const item of readdirSync(root, { withFileTypes: true })) {
+  if (item.isDirectory() && existsSync(join(root, item.name, "theme.css"))) publicRoots.add(item.name);
+}
 
 function sendJson(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });

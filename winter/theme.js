@@ -1,8 +1,17 @@
-// Moosify winter theme: snow, icicles and six easter eggs. Loaded by index.html Dec 1 – Jan 25.
+// Moosify winter theme: snow, icicles and six easter eggs. Loaded by every page Dec 1 – Jan 25.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const card = $(".hero-card"), moose = $(".hero-moose"), header = $(".site-header"), hero = $(".hero");
+  const header = $(".site-header"), hero = $(".hero"), home = $('[data-view="home"]');
+  let card = $(".hero-card"), moose = $(".hero-moose");
   if (!card || !moose) return;
+
+  // Every page but home hides the hero, so those get a slim band with the same scene.
+  const inner = home.hidden;
+  if (inner) {
+    card = document.createElement("div"); card.className = "w-band";
+    moose = document.createElement("img"); moose.className = "w-band-moose"; moose.src = "/moosy-ceo-cutout.png"; moose.alt = "";
+    card.appendChild(moose); $("main").prepend(card);
+  }
 
   // --- scene ---
   const cv = document.createElement("canvas"); cv.className = "w-snow"; card.prepend(cv);
@@ -14,13 +23,13 @@
   const strip = document.createElement("div"); strip.className = "w-strip";
   const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER", "❄ ORDER BY DEC 20"];
   strip.innerHTML = '<div class="w-track">' + Array(4).fill(msgs.map((m) => `<span>${m}</span>`).join("")).join("") + "</div>";
-  hero.after(strip);
+  if (inner) $(".footer").before(strip); else hero.after(strip);
 
   // --- snow ---
   const cx = cv.getContext("2d"); let W, H, wind = 0, speed = 1;
   const size = () => { W = cv.width = card.clientWidth; H = cv.height = card.clientHeight; };
   size(); addEventListener("resize", size);
-  const flakes = Array.from({ length: 120 }, () => ({ x: Math.random() * 800, y: Math.random() * 700, r: Math.random() * 2.4 + .6, s: Math.random() * .7 + .35, d: Math.random() * 6 }));
+  const flakes = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: Math.random() * 700, r: Math.random() * 2.4 + .6, s: Math.random() * .7 + .35, d: Math.random() * 6 }));
   card.addEventListener("mousemove", (e) => { const r = card.getBoundingClientRect(); wind = ((e.clientX - r.left) / r.width - .5) * 1.4; });
   card.addEventListener("mouseleave", () => (wind = 0));
   (function tick() {
