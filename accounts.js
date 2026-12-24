@@ -1,3 +1,5 @@
+import { CATALOG } from "./catalog.js";
+
 // Account data for logged-in users, stored in Cloudflare D1 (the DB binding).
 // Every function here takes the already-verified session user, so a request can
 // only ever touch rows that belong to its own Google account id.
@@ -9,6 +11,10 @@ const MAX_MESSAGE_LENGTH = 2000;
 const MAX_CART_ITEMS = 50;
 const MAX_ORDERS_RETURNED = 50;
 const MAX_ORDERS_STORED = 100;
+// Rows one account may write per day (the free database plan allows 100,000 for everyone).
+export const DAILY_WRITE_BUDGET = 3000;
+
+const randomKey = () => crypto.randomUUID();
 
 // Chat text is stored encrypted (AES-GCM), so the database only holds ciphertext.
 // The key comes from SESSION_SECRET: changing that secret makes older chats unreadable.
@@ -63,15 +69,36 @@ function fail(status, error) {
 export async function upsertUser(env, user) {
   const now = Date.now();
   await env.DB.prepare(
-    `INSERT INTO users (id, email, name, picture, created_at, last_login_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO users (id, email, name, picture, created_at, last_login_at, session_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        email = excluded.email,
        name = excluded.name,
        picture = excluded.picture,
        last_login_at = excluded.last_login_at`
-  ).bind(user.sub, user.email ?? null, user.name ?? null, user.picture ?? null, now, now).run();
+  ).bind(user.sub, user.email ?? null, user.name ?? null, user.picture ?? null, now, now, randomKey()).run();
+  return (await findSession(env, user.sub))?.session_key ?? "";
 }
+
+export function findSession(env, userId) {
+  return env.DB.prepare("SELECT session_key FROM users WHERE id = ?").bind(userId).first();
+}
+
+// Logging out: every token made before this stops working, on every device.
+export async function endSessions(env, userId) {
+  await env.DB.prepare("UPDATE users SET session_key = ? WHERE id = ?").bind(randomKey(), userId).run();
+}
+
+async function spendWrites(env, userId, rows) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const result = await env.DB.prepare(
+    `UPDATE users SET writes_used = CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ?, writes_day = ?
+     WHERE id = ? AND CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ? <= ${DAILY_WRITE_BUDGET}`
+  ).bind(day, rows, day, userId, day, rows).run();
+  return result.meta.changes > 0;
+}
+
+const tooMuch = () => fail(429, "You have saved a lot today. Saving starts again tomorrow.");
 
 function validateCartItems(items, { allowEmpty }) {
   if (!Array.isArray(items) || items.length > MAX_CART_ITEMS) return null;
@@ -80,13 +107,12 @@ function validateCartItems(items, { allowEmpty }) {
   const clean = [];
   for (const item of items) {
     if (!item || typeof item !== "object") return null;
-    const { id, name, price, quantity } = item;
-    if (typeof id !== "string" || id.length === 0 || id.length > 64 || seen.has(id)) return null;
-    if (typeof name !== "string" || name.length === 0 || name.length > 120) return null;
-    if (typeof price !== "number" || !Number.isFinite(price) || price < 0 || price > 10_000_000) return null;
+    const { id, quantity } = item;
+    const product = CATALOG.get(id); // name and price come from here, never from the browser
+    if (!product || seen.has(id)) return null;
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return null;
     seen.add(id);
-    clean.push({ id, name, price, quantity });
+    clean.push({ id, name: product.name, price: product.price, quantity });
   }
   return clean;
 }
@@ -171,7 +197,11 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!items) return fail(400, "Cart must be a list of up to 50 items with id, name, price and quantity");
-    await env.DB.batch(cartStatements(env, userId, items));
+    const saved = await loadCart(env, userId);
+    if (JSON.stringify(saved) !== JSON.stringify(items)) {
+      if (!(await spendWrites(env, userId, 2 + 2 * (saved.length + items.length)))) return tooMuch();
+      await env.DB.batch(cartStatements(env, userId, items));
+    }
     return ok({ cart: items });
   }
 
@@ -183,6 +213,7 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!messages) return fail(400, "Messages must be 1-10 entries of {role, content}");
+    if (!(await spendWrites(env, userId, 1 + 4 * messages.length))) return tooMuch();
     const now = Date.now();
     const key = await chatKey(env);
     const sealed = await Promise.all(messages.map((m) => encryptText(key, userId, m.role, m.content)));
@@ -229,6 +260,7 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!items) return fail(400, "An order needs 1-50 items with id, name, price and quantity");
+    if (!(await spendWrites(env, userId, 8 + 2 * items.length))) return tooMuch();
     const totalCents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const results = await env.DB.batch([
       env.DB.prepare("INSERT INTO orders (user_id, total_cents, items_json, created_at) VALUES (?, ?, ?, ?)")

@@ -748,6 +748,11 @@ function setNavAuthState(authenticated, email) {
 
 async function handleLogout() {
   await pushCart(); // save the last cart change before the session goes away
+  try {
+    await accountFetch("/api/logout", { method: "POST" }); // the token stops working on the server too
+  } catch (error) {
+    console.error("Could not end the session on the server", error);
+  }
   signOutLocally();
 }
 

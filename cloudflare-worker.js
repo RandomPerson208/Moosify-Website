@@ -2,7 +2,8 @@
 // Exported module for Workers runtime (ESM)
 
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
-import { handleAccountRoute, upsertUser } from "./accounts.js";
+import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
+import { networkKey, chatAllowed } from "./limits.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -17,17 +18,22 @@ const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 // session still expires. A token that never expired would stay valid forever if stolen.
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const SESSION_RENEW_AFTER_SECONDS = 24 * 60 * 60;
+// However often it is renewed, a login ends this long after signing in with Google.
+const SESSION_MAX_SECONDS = 90 * 24 * 60 * 60;
 
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_ENTRIES = 50;
 // The client history is not trusted: only the most recent turns reach the model, as labelled text.
 const MAX_FORWARDED_HISTORY = 10;
+const MAX_FORWARDED_ENTRY_LENGTH = 500;
+const MAX_REPLY_TOKENS = 256;
 const MAX_REQUEST_BODY_BYTES = 20_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 30;
 
 // In-memory rate limit store: IP -> { count, windowStart }
 const rateLimitStore = new Map();
+let lastSweep = 0;
 
 // Google OAuth2 public keys cache: { keys, expiresAt, fetchedAt }
 const googleCertsCache = { keys: null, expiresAt: 0, fetchedAt: 0 };
@@ -46,6 +52,11 @@ function getClientIp(request) {
 
 function isRateLimited(ip) {
   const now = Date.now();
+  // Forget old visitors, at most once a window so a flood cannot make this slow
+  if (rateLimitStore.size > 5000 && now - lastSweep > RATE_LIMIT_WINDOW_MS) {
+    lastSweep = now;
+    for (const [key, old] of rateLimitStore) if (now - old.windowStart > RATE_LIMIT_WINDOW_MS) rateLimitStore.delete(key);
+  }
   const entry = rateLimitStore.get(ip);
   if (!entry) {
     rateLimitStore.set(ip, { count: 1, windowStart: now });
@@ -79,6 +90,7 @@ async function readValidatedBody(request) {
   if (contentLength > MAX_REQUEST_BODY_BYTES) {
     throw new Error("Request too large");
   }
+  if (!request.body) return {};
   const chunks = [];
   const reader = request.body.getReader();
   let total = 0;
@@ -265,8 +277,10 @@ async function makeSessionToken(user, secret) {
         email: user.email,
         name: user.name,
         sub: user.sub,
+        sk: user.sk || "",
+        auth_time: user.authTime || now,
         iat: now,
-        exp: now + SESSION_TTL_SECONDS
+        exp: Math.min(now + SESSION_TTL_SECONDS, (user.authTime || now) + SESSION_MAX_SECONDS)
       })
     )
   );
@@ -301,7 +315,18 @@ async function getAuthenticatedUser(request, env) {
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[1])));
     if (typeof payload.exp !== "number" || Date.now() >= payload.exp * 1000) return null;
-    return { email: payload.email, name: payload.name, sub: payload.sub, iat: payload.iat };
+    const authTime = payload.auth_time || payload.iat;
+    if (authTime && Date.now() / 1000 >= authTime + SESSION_MAX_SECONDS) return null;
+    if (env.DB && payload.sub) {
+      try {
+        // Logged out, or account deleted: the token is no longer good
+        const account = await findSession(env, payload.sub);
+        if (!account || account.session_key !== (payload.sk || "")) return null;
+      } catch (e) {
+        console.error("Could not check session", e); // saved data is unreachable then anyway
+      }
+    }
+    return { email: payload.email, name: payload.name, sub: payload.sub, iat: payload.iat, sk: payload.sk, authTime };
   } catch {
     return null;
   }
@@ -331,7 +356,9 @@ export default {
       "Access-Control-Allow-Origin": PRODUCTION_ORIGIN,
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      "Access-Control-Allow-Credentials": "true"
+      "Access-Control-Allow-Credentials": "true",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
     };
 
     // Handle CORS preflight (not counted against the rate limit)
@@ -339,7 +366,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    const ip = getClientIp(request);
+    const ip = networkKey(getClientIp(request));
     if (isRateLimited(ip)) {
       return new Response(
         JSON.stringify({ error: "Too many requests. Please slow down." }),
@@ -418,7 +445,7 @@ export default {
 
       if (env.DB && user.sub) {
         try {
-          await upsertUser(env, user);
+          user.sk = await upsertUser(env, user);
         } catch (e) {
           // Login should still work if the database is briefly unavailable
           console.error("Could not save user", e);
@@ -442,8 +469,27 @@ export default {
     // Chat (/api/moosy or the Worker root) is public unless
     // CHAT_REQUIRES_LOGIN is "true".
     // ---------------------------------------------------------------------
+    if (request.method === "POST" && pathname === "/api/logout") {
+      const user = await getAuthenticatedUser(request, env);
+      if (user?.sub && env.DB) {
+        try {
+          await endSessions(env, user.sub);
+        } catch (e) {
+          console.error("Could not end session", e);
+          return new Response(JSON.stringify({ error: "Could not log out everywhere. Try again." }), {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders }
+          });
+        }
+      }
+      return new Response(JSON.stringify({ loggedOut: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+
     const isChatRoute = pathname === "/api/moosy" || !pathname.startsWith("/api/");
-    if (!isChatRoute || env.CHAT_REQUIRES_LOGIN === "true") {
+    if (!isChatRoute || String(env.CHAT_REQUIRES_LOGIN || "").trim().toLowerCase() === "true") {
       const authResult = await requireAuth(request, env, corsHeaders);
       if (authResult) {
         return authResult;
@@ -509,9 +555,19 @@ export default {
     }
 
 
+    if (!(await chatAllowed(env, ip))) {
+      return new Response(JSON.stringify({ error: "Moosy needs a break. Try again later." }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+
     const userMessage = payload.message || "";
     const messages = [{ role: "system", content: MOOSY_SYSTEM_PROMPT }];
-    const earlier = Array.isArray(payload.history) ? transcriptFromHistory(payload.history, MAX_FORWARDED_HISTORY) : null;
+    const earlier = Array.isArray(payload.history) ? transcriptFromHistory(
+      payload.history.map((entry) => ({ role: entry.role, content: entry.content.slice(0, MAX_FORWARDED_ENTRY_LENGTH) })),
+      MAX_FORWARDED_HISTORY
+    ) : null;
     if (earlier) messages.push({ role: "user", content: earlier });
     messages.push({ role: "user", content: userMessage });
 
@@ -535,7 +591,7 @@ export default {
       try {
         const data = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
           messages,
-          max_tokens: 256,
+          max_tokens: MAX_REPLY_TOKENS,
           temperature: 0.7
         });
         const reply = data?.response
@@ -565,7 +621,8 @@ export default {
         const body = {
           model: p.model,
           messages,
-          temperature: 0.7
+          temperature: 0.7,
+          max_tokens: MAX_REPLY_TOKENS
         };
 
         const resp = await fetch(p.url, {
@@ -607,7 +664,8 @@ export default {
     }
 
     const fallbackReply = "I’m here to help you with phones, donuts, rockets, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
-    return new Response(JSON.stringify({ reply: fallbackReply, fallback: true, providerAttempts }), {
+    console.error("No AI answered", providerAttempts.join(", ")); // for the logs, not the visitor
+    return new Response(JSON.stringify({ reply: fallbackReply, fallback: true }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }
     });

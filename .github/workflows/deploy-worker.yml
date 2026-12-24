@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # One known version, since it runs with the Cloudflare key
+      - name: Install Wrangler
+        run: npm install -g wrangler@4.177.0
+
       - name: Set up D1 database (saved accounts)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -28,6 +32,7 @@ jobs:
           CHAT_STATUS: ${{ secrets.CHAT_STATUS }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          CHAT_REQUIRES_LOGIN: ${{ secrets.CHAT_REQUIRES_LOGIN }}
         run: |
           if [ -n "$CEREBRAS_API_KEY" ]; then
             printf '%s' "$CEREBRAS_API_KEY" | npx wrangler secret put CEREBRAS_API_KEY
@@ -41,6 +46,9 @@ jobs:
           if [ -n "$SESSION_SECRET" ]; then
             printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET
           fi
+          if [ -n "$CHAT_REQUIRES_LOGIN" ]; then
+            printf '%s' "$CHAT_REQUIRES_LOGIN" | npx wrangler secret put CHAT_REQUIRES_LOGIN
+          fi
           printf '%s' "${CHAT_STATUS:-up}" | npx wrangler secret put CHAT_STATUS
 
       - name: Publish Cloudflare Worker
@@ -50,3 +58,4 @@ jobs:
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
           workingDirectory: .
           command: deploy
+          wranglerVersion: "4.177.0"

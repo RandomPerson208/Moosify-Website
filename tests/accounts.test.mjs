@@ -37,8 +37,8 @@ function call(path, { method = "GET", token, body, rawBody } = {}, useEnv = env)
   );
 }
 
-const phone = { id: "o1", name: "OPhone O1", price: 399, quantity: 2 };
-const donut = { id: "donut-box", name: "Donut box", price: 12.5, quantity: 1 };
+const phone = { id: "ophone-o1", name: "OPhone O1", price: 199, quantity: 2 };
+const donut = { id: "donut-sprinkle", name: "Rainbow Sprinkle Box", price: 18, quantity: 1 };
 
 beforeEach(async () => {
   DB = createFakeD1();
@@ -112,8 +112,7 @@ describe("Saved cart", () => {
       { items: [{ ...phone, quantity: 0 }] },
       { items: [{ ...phone, quantity: 1.5 }] },
       { items: [{ ...phone, quantity: 101 }] },
-      { items: [{ ...phone, price: -1 }] },
-      { items: [{ ...phone, price: "free" }] },
+      { items: [{ ...phone, id: "made-up" }] },
       { items: [{ ...phone, id: "" }] },
       { items: [phone, phone] },
       { items: Array.from({ length: 51 }, (_, i) => ({ ...phone, id: `p${i}` })) },
@@ -212,14 +211,14 @@ describe("Orders", () => {
     const resp = await call("/api/orders", { method: "POST", token, body: { items: [phone, donut] } });
     assert.strictEqual(resp.status, 201);
     const { order } = await resp.json();
-    assert.strictEqual(order.total, 810.5);
+    assert.strictEqual(order.total, 416);
     assert.ok(order.id > 0);
 
     assert.deepStrictEqual((await (await call("/api/me/data", { token })).json()).cart, []);
     const { orders } = await (await call("/api/orders", { token })).json();
     assert.strictEqual(orders.length, 1);
     assert.strictEqual(orders[0].id, order.id);
-    assert.strictEqual(orders[0].total, 810.5);
+    assert.strictEqual(orders[0].total, 416);
     assert.deepStrictEqual(orders[0].items, [phone, donut]);
   });
 
@@ -229,7 +228,7 @@ describe("Orders", () => {
     await call("/api/orders", { method: "POST", token: tokenFor("bob"), body: { items: [donut] } });
     const ann = (await (await call("/api/orders", { token: tokenFor("ann") })).json()).orders;
     assert.strictEqual(ann.length, 2);
-    assert.strictEqual(ann[0].items[0].id, "donut-box");
+    assert.strictEqual(ann[0].items[0].id, "donut-sprinkle");
     assert.strictEqual((await (await call("/api/orders", { token: tokenFor("bob") })).json()).orders.length, 1);
   });
 
@@ -248,7 +247,7 @@ describe("Orders", () => {
   it("rejects an empty or invalid order", async () => {
     const token = tokenFor("ann");
     assert.strictEqual((await call("/api/orders", { method: "POST", token, body: { items: [] } })).status, 400);
-    assert.strictEqual((await call("/api/orders", { method: "POST", token, body: { items: [{ ...phone, price: -5 }] } })).status, 400);
+    assert.strictEqual((await call("/api/orders", { method: "POST", token, body: { items: [{ ...phone, id: "made-up" }] } })).status, 400);
     assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM orders")[0].n, 0);
   });
 });

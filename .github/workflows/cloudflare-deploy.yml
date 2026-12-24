@@ -27,7 +27,7 @@ jobs:
         run: npm ci
 
       - name: Install Wrangler
-        run: npm install -g wrangler
+        run: npm install -g wrangler@4.177.0
 
       - name: Deploy Worker
         run: ./scripts/deploy.sh

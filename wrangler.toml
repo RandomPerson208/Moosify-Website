@@ -17,3 +17,14 @@ binding = "DB"
 database_name = "moosify"
 database_id = "abbc6f11-9e65-4dd1-b23c-15d8810d44bb"
 migrations_dir = "migrations"
+
+# Chat limits, counted by Cloudflare itself (see limits.js). Needs wrangler 4.36+.
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "CHAT_TOTAL_LIMITER"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
