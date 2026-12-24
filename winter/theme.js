@@ -29,8 +29,9 @@
   const moon = document.createElement("div"); moon.className = "w-moon"; card.appendChild(moon);
 
   const strip = document.createElement("div"); strip.className = "w-strip";
-  const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER", "❄ ORDER BEFORE MOOSY CLAUS LEAVES TOWN"];
-  strip.innerHTML = '<div class="w-track">' + Array(4).fill(msgs.map((m) => `<span>${m}</span>`).join("")).join("") + "</div>";
+  const msgs = ["❄ FREE SHIPPING OVER $50", "❄ OPHONE O6 BACK IN STOCK", "❄ MOOSY IS NOT A REINDEER"];
+  const banner = (extra) => { strip.innerHTML = '<div class="w-track">' + Array(4).fill([...msgs, ...extra].map((m) => `<span>${m}</span>`).join("")).join("") + "</div>"; };
+  banner([]);
   if (inner) $(".footer").before(strip); else hero.after(strip);
 
   // --- snow ---
@@ -55,6 +56,7 @@
   const badge = document.createElement("div"); badge.className = "w-eggs"; document.body.appendChild(badge);
   const found = new Set(), TOTAL = 6; let tt;
   function toast(m) { toastEl.textContent = m; toastEl.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove("show"), 2600); }
+  window.moosifyWinter = { card, inner, strip, banner, toast }; // for layers on top, like christmas/
   function egg(id, msg) {
     toast(msg); if (found.has(id)) return; found.add(id);
     badge.style.display = "block"; badge.textContent = `❄ ${found.size}/${TOTAL}`;

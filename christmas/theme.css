@@ -1,0 +1,101 @@
+/* Moosify Christmas, on top of winter/theme.css. Loaded by every page Dec 1 – Jan 10. Everything is scoped to html.christmas or .c-*. */
+html.christmas { --pine: #2f5d4a; --gold: #f0b429; --snow: #f6fbfd; }
+
+/* Santa hats: every Moosy picture is swapped for the one wearing a hat */
+html.christmas img[src$="moosy-ceo-cutout.png"] { content: url("/christmas/moosy.png"); }
+html.christmas .brand-mark { object-position: 50% 0; }
+
+/* string lights under the header; two sets take turns */
+.c-lights { position: absolute; left: 0; right: 0; top: 100%; height: 34px; pointer-events: none; }
+.c-lights::before, .c-lights::after { content: ""; position: absolute; inset: 0; animation: c-blink 3.2s ease-in-out infinite; }
+.c-lights { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34' stroke='%232b1d14' stroke-width='2'%3E%3Cpath d='M0 1Q80 25 160 1' fill='none'/%3E%3Cellipse cx='20' cy='15' rx='5' ry='7' fill='%23923034'/%3E%3Cellipse cx='60' cy='21' rx='5' ry='7' fill='%23b98a20'/%3E%3Cellipse cx='100' cy='21' rx='5' ry='7' fill='%233c7d5e'/%3E%3Cellipse cx='140' cy='15' rx='5' ry='7' fill='%231f6fa8'/%3E%3C/svg%3E") 50% 0 / 160px 34px repeat-x; }
+.c-lights::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cg opacity='.35'%3E%3Ccircle cx='20' cy='16' r='12' fill='%23ff5a5f'/%3E%3Ccircle cx='100' cy='22' r='12' fill='%2357c08c'/%3E%3C/g%3E%3Cg stroke='%232b1d14' stroke-width='2'%3E%3Cellipse cx='20' cy='15' rx='5' ry='7' fill='%23ff5a5f'/%3E%3Cellipse cx='100' cy='21' rx='5' ry='7' fill='%2370dba6'/%3E%3C/g%3E%3C/svg%3E") 50% 0 / 160px 34px repeat-x; }
+.c-lights::after { animation-delay: -1.6s; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='34'%3E%3Cg opacity='.35'%3E%3Ccircle cx='60' cy='22' r='12' fill='%23ffd34d'/%3E%3Ccircle cx='140' cy='16' r='12' fill='%237fd0ff'/%3E%3C/g%3E%3Cg stroke='%232b1d14' stroke-width='2'%3E%3Cellipse cx='60' cy='21' rx='5' ry='7' fill='%23ffd34d'/%3E%3Cellipse cx='140' cy='15' rx='5' ry='7' fill='%237fd0ff'/%3E%3C/g%3E%3C/svg%3E") 50% 0 / 160px 34px repeat-x; }
+@keyframes c-blink { 0%, 35% { opacity: 1; } 60%, 85% { opacity: 0; } }
+
+/* the bell: silent until pressed */
+.c-bell { position: absolute; top: 100%; right: 10px; width: 36px; height: 42px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 0; }
+.c-bell svg { display: block; width: 100%; filter: drop-shadow(2px 2px 0 var(--ink)); }
+.c-bell:hover { transform: rotate(8deg); }
+.c-bell[aria-pressed="true"] { animation: c-swing .58s ease-in-out infinite alternate; }
+@keyframes c-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.c-bell:focus-visible, .c-tree:focus-visible, .c-gift:focus-visible, .c-stocking:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
+
+/* tree */
+.c-tree { position: absolute; z-index: -1; left: 50%; bottom: 100%; width: 216px; margin-left: -108px; padding: 0; border: 0; background: none; cursor: pointer;
+  transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.c-tree svg { display: block; width: 100%; }
+.c-tree:hover { transform: rotate(1.5deg); }
+.c-tree circle { fill: #234b39; }
+.c-tree .c-star { fill: #a98a4a; }
+.c-tree[aria-pressed="true"] circle { fill: var(--c); filter: drop-shadow(0 0 6px var(--c)); animation: c-twinkle 2.4s ease-in-out var(--wait) infinite; }
+.c-tree[aria-pressed="true"] .c-star { fill: #ffd34d; filter: drop-shadow(0 0 10px #ffd34d); }
+@keyframes c-twinkle { 50% { fill-opacity: .45; } }
+/* when the sleigh is paused, big Moosy is back in the card, so the tree makes room */
+.hero-moose:not(.w-away) ~ .hero-card-panel .c-tree { transform: translateX(-66%) scale(.7); }
+
+/* presents */
+.c-pile { position: absolute; left: -2px; right: -2px; bottom: calc(100% - 5px); height: 15px; background: var(--snow); border: 2px solid var(--ink); border-radius: 14px 18px 5px 5px; }
+.c-gift { position: absolute; bottom: 5px; width: 46px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; }
+.c-gift svg, .c-falling svg { display: block; width: 100%; overflow: visible; }
+.c-gift:hover { transform: translateY(-4px) rotate(-4deg); }
+.c-gift.c-air { visibility: hidden; }
+.c-gift.c-thud { animation: c-thud .35s ease-out; }
+@keyframes c-thud { 0% { transform: scale(1.25, .7); } 60% { transform: scale(.92, 1.1); } }
+.c-gift.c-open { pointer-events: none; animation: c-gone .7s ease-in forwards; }
+.c-gift.c-open .c-lid { animation: c-lid .6s ease-out forwards; }
+@keyframes c-lid { to { transform: translate(14px, -46px) rotate(50deg); opacity: 0; } }
+@keyframes c-gone { 60% { opacity: 1; } to { opacity: 0; } }
+.c-falling { position: fixed; z-index: 89; pointer-events: none; }
+
+/* naughty or nice */
+.c-list { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding-bottom: 72px; }
+.c-judge h2 { margin: 0 0 18px; font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.05; }
+.c-judge form { display: flex; gap: 12px; align-items: end; }
+.c-judge .field { flex: 1; margin: 0; }
+.c-judge .button { white-space: nowrap; }
+.c-why { min-height: 1.5em; margin: 16px 0 0; font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
+.c-names { list-style: none; margin: 0; padding: 26px 28px 30px; background: var(--panel); border: 2px solid var(--ink); border-radius: 6px 22px 6px 22px; box-shadow: var(--shadow); transform: rotate(1.2deg); }
+.c-names li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-bottom: var(--seam); font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; font-weight: 700; }
+.c-names li:last-child { border-bottom: 0; }
+.c-names span { min-width: 0; overflow-wrap: anywhere; }
+.c-names strong { padding: 1px 10px; border: 2px solid; border-radius: 6px; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: .85rem; font-weight: 800; letter-spacing: .06em; transform: rotate(-5deg); }
+.c-naughty { color: #a92f33; } .c-nice { color: #2f6b50; }
+.c-names .c-fresh strong { animation: c-stamp .35s ease-in both .1s; }
+@keyframes c-stamp { from { transform: rotate(-22deg) scale(2.6); opacity: 0; } }
+
+/* the sack: everything in it is gift-wrapped */
+.c-sack { display: inline-flex; width: 18px; } .c-sack svg { width: 100%; }
+html.christmas .cart-line { position: relative; border: 9px solid; border-radius: 0; box-shadow: 0 0 0 2px var(--ink);
+  border-image: repeating-linear-gradient(45deg, var(--berry) 0 9px, #fffaf0 9px 18px, var(--pine) 18px 27px, #fffaf0 27px 36px) 9; }
+html.christmas .cart-line::before { content: ""; position: absolute; left: -16px; top: -20px; width: 38px; height: 26px; transform: rotate(-20deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 26' fill='%23f0b429' stroke='%232b1d14' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M19 13C10 2 2 2 2 10C2 19 11 19 19 13C28 2 36 2 36 10C36 19 27 19 19 13Z'/%3E%3Cpath d='M19 13L12 24M19 13L26 24' fill='none'/%3E%3Ccircle cx='19' cy='13' r='4'/%3E%3C/svg%3E") center / contain no-repeat; }
+html.christmas .cart-items:has(.cart-line) { gap: 20px; padding: 12px 6px 4px; }
+
+/* fireplace */
+.c-hearth { padding: 46px 16px 0; background: var(--pine) radial-gradient(rgba(255, 250, 240, .16) 1.5px, transparent 2px) 0 0 / 26px 26px; border-block: 2px solid var(--ink); }
+.c-chimney { position: relative; width: min(760px, 100%); margin: 0 auto; padding-top: 20px; border: 2px solid var(--ink); border-bottom: 0;
+  background: #b5543f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='44' stroke='%23e8c9a8' stroke-width='2'%3E%3Cpath d='M0 1H60M0 23H60M15 1V23M45 23V45'/%3E%3C/svg%3E") 50% 0; }
+.c-mantel { position: absolute; left: -14px; right: -14px; top: -14px; height: 30px; background: var(--moose); border: 2px solid var(--ink); border-radius: 8px 4px 8px 4px; box-shadow: var(--shadow-sm); }
+.c-mantel::before { content: ""; position: absolute; inset: 6px; border: 2px dashed rgba(255, 250, 240, .4); border-radius: 4px; }
+.c-stockings { position: relative; z-index: 1; display: flex; justify-content: space-around; padding: 0 2%; }
+.c-stocking { flex: 0 1 92px; display: grid; justify-items: center; gap: 2px; color: var(--ink); font-size: .9rem; font-weight: 800; text-decoration: none; transform-origin: 40% 0; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.c-stocking:hover { transform: rotate(-7deg); }
+.c-stocking svg { width: 100%; max-width: 78px; margin-top: -6px; }
+.c-stocking span { padding: 1px 9px; background: var(--panel); border: 2px solid var(--ink); border-radius: 8px 3px 8px 3px; }
+.c-firebox { width: min(340px, 74%); margin: 16px auto 0; padding: 14px 10px 0; background: #1f1511; border: 2px solid var(--ink); border-bottom: 0; border-radius: 90px 90px 0 0; box-shadow: 0 0 0 8px #e8c9a8, 0 0 0 10px var(--ink); clip-path: inset(-12px -12px 0 -12px); }
+.c-firebox svg { display: block; width: 100%; max-width: 230px; margin: 0 auto; }
+.c-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: c-flicker 1.1s ease-in-out infinite alternate; }
+.c-flame-2 { animation-duration: .8s; } .c-flame-3 { animation-duration: .6s; }
+@keyframes c-flicker { from { transform: scale(1, .9) skewX(-2deg); } to { transform: scale(.95, 1.06) skewX(3deg); } }
+
+@media (max-width: 680px) {
+  .c-tree { width: 150px; margin-left: -75px; }
+  .c-gift { width: 36px; }
+  .c-list { grid-template-columns: 1fr; gap: 28px; padding-bottom: 56px; }
+  .c-stocking { font-size: .72rem; } .c-stocking span { padding: 0 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-lights::before, .c-lights::after, .c-bell[aria-pressed="true"], .c-tree circle, .c-flame, .c-gift, .c-gift .c-lid, .c-names .c-fresh strong { animation: none !important; }
+  .c-tree, .c-stocking { transition: none; }
+}

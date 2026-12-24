@@ -4,21 +4,24 @@
   <meta charset="UTF-8">
   <script>
     // Seasonal themes. Each season is a folder with theme.css + theme.js.
-    // Dates repeat every year; outside every range the normal homepage shows.
-    // To add one: make the folder, add a line here. ?season=none turns it off, ?season=winter forces one.
+    // Dates repeat every year and include both ends; outside every range the normal homepage shows.
+    // To add one: make the folder, add a line here. "on" means it's a layer on top of another season.
+    // ?season=none turns them off, ?season=winter or ?season=christmas forces one.
     (function () {
       var SEASONS = [
-        { name: "winter", from: "12-01", to: "01-25" }
+        { name: "winter", from: "12-01", to: "01-25" },
+        { name: "christmas", from: "12-01", to: "01-10", on: "winter" }
       ];
       var forced = (location.search.match(/[?&]season=([\w-]+)/) || [])[1];
       var d = new Date(), today = ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
-      var on = SEASONS.filter(function (s) {
-        if (forced) return s.name === forced;
+      var pick = SEASONS.filter(function (s) { return s.name === forced; })[0] || {};
+      SEASONS.filter(function (s) {
+        if (forced) return s === pick || s.name === pick.on;
         return s.from <= s.to ? today >= s.from && today <= s.to : today >= s.from || today <= s.to;
-      })[0];
-      if (!on) return;
-      document.documentElement.classList.add(on.name);
-      document.write('<link rel="stylesheet" href="/' + on.name + '/theme.css"><script src="/' + on.name + '/theme.js" defer><\/script>');
+      }).forEach(function (s) {
+        document.documentElement.classList.add(s.name);
+        document.write('<link rel="stylesheet" href="/' + s.name + '/theme.css"><script src="/' + s.name + '/theme.js" defer><\/script>');
+      });
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
