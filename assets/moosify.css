@@ -974,8 +974,48 @@ main {
   box-shadow: var(--shadow);
 }
 
-.chat-page-card [data-clear-chat] {
+.chat-page-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 12px;
+}
+
+.chat-info {
+  position: relative;
+}
+
+.chat-info summary {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: italic 700 14px/1 Georgia, serif;
+  list-style: none;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.chat-info summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-info p {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  width: min(260px, 70vw);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #c8e6fb;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
 }
 
 .chat-page-card .chat-log {

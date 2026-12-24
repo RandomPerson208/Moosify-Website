@@ -228,7 +228,13 @@
             <label class="field">Message<input type="text" data-chat-input-page placeholder="Say something to Moosy" autocomplete="off"></label>
             <button class="button orange" type="submit"><i class="icon" data-lucide="send"></i>Send</button>
           </form>
-          <button class="button secondary" type="button" data-clear-chat><i class="icon" data-lucide="trash-2"></i>Clear chat</button>
+          <div class="chat-page-foot">
+            <button class="button secondary" type="button" data-clear-chat><i class="icon" data-lucide="trash-2"></i>Clear chat</button>
+            <details class="chat-info">
+              <summary aria-label="About saved chats">i</summary>
+              <p>Signed-in chats are saved encrypted. The site owner holds the key.</p>
+            </details>
+          </div>
         </div>
       </div>
     </section>

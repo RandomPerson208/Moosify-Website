@@ -139,6 +139,33 @@ describe("Saved chat", () => {
     assert.deepStrictEqual(data.chat, [...first, ...second]);
   });
 
+  it("stores only ciphertext and drops rows edited in the database", async () => {
+    const token = tokenFor("ann");
+    const messages = [{ role: "user", content: "my secret \u{1F98C}" }, { role: "assistant", content: "Safe with me" }];
+    await call("/api/me/chat", { method: "POST", token, body: { messages } });
+    const rows = DB.rows("SELECT id, content FROM chat_messages ORDER BY id");
+    for (const row of rows) assert.match(row.content, /^enc:v1:/);
+    assert.ok(!JSON.stringify(rows).includes("secret"));
+
+    // Ciphertext moved to another account, or relabelled as another speaker, does not open
+    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES ('bob', 'user', ?, 1)").bind(rows[0].content).run();
+    assert.deepStrictEqual((await (await call("/api/me/data", { token: tokenFor("bob") })).json()).chat, []);
+    await DB.prepare("UPDATE chat_messages SET role = 'assistant' WHERE id = ?").bind(rows[0].id).run();
+    // Plain text typed over a row after the cutoff is ignored
+    await DB.prepare("UPDATE chat_messages SET content = 'forged', created_at = ? WHERE id = ?").bind(Date.UTC(2027, 1, 1), rows[1].id).run();
+    assert.deepStrictEqual((await (await call("/api/me/data", { token })).json()).chat, []);
+  });
+
+  it("encrypts older plain-text rows when they are first read", async () => {
+    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES ('ann', 'user', 'old hello', 1)").run();
+    const token = tokenFor("ann");
+    for (let read = 0; read < 2; read++) {
+      const { chat } = await (await call("/api/me/data", { token })).json();
+      assert.deepStrictEqual(chat, [{ role: "user", content: "old hello" }]);
+    }
+    assert.match(DB.rows("SELECT content FROM chat_messages")[0].content, /^enc:v1:/);
+  });
+
   it("clear chat deletes only that user's messages", async () => {
     const msg = [{ role: "user", content: "hello" }];
     await call("/api/me/chat", { method: "POST", token: tokenFor("ann"), body: { messages: msg } });

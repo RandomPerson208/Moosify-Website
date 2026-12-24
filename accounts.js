@@ -10,6 +10,48 @@ const MAX_CART_ITEMS = 50;
 const MAX_ORDERS_RETURNED = 50;
 const MAX_ORDERS_STORED = 100;
 
+// Chat text is stored encrypted (AES-GCM), so the database only holds ciphertext.
+// The key comes from SESSION_SECRET: changing that secret makes older chats unreadable.
+const CIPHER_PREFIX = "enc:v1:";
+// Rows written before this date may still be plain text and get encrypted on first read.
+// Plain text dated later was not written by this code, so it is ignored.
+const PLAINTEXT_CUTOFF = Date.UTC(2027, 0, 1);
+const encoder = new TextEncoder();
+
+async function chatKey(env) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(env.SESSION_SECRET), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode("moosify-chat-v1") },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+// The owner and role are authenticated too, so a row cannot be moved to another account or speaker.
+const cipherParams = (iv, userId, role) => ({ name: "AES-GCM", iv, additionalData: encoder.encode(`${userId}:${role}`) });
+
+async function encryptText(key, userId, role, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt(cipherParams(iv, userId, role), key, encoder.encode(text));
+  return `${CIPHER_PREFIX}${toBase64(iv)}:${toBase64(new Uint8Array(sealed))}`;
+}
+
+// Returns null when the stored value was altered or was sealed with another key.
+async function decryptText(key, userId, role, stored) {
+  try {
+    const [iv, sealed] = stored.slice(CIPHER_PREFIX.length).split(":").map(fromBase64);
+    const opened = await crypto.subtle.decrypt(cipherParams(iv, userId, role), key, sealed);
+    return new TextDecoder().decode(opened);
+  } catch {
+    return null;
+  }
+}
+
 function ok(body, status = 200) {
   return { status, body };
 }
@@ -69,12 +111,26 @@ async function loadCart(env, userId) {
 }
 
 async function loadChat(env, userId) {
+  const key = await chatKey(env);
   const { results } = await env.DB.prepare(
-    `SELECT role, content FROM (
-       SELECT id, role, content FROM chat_messages WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_CHAT_RETURNED}
-     ) ORDER BY id ASC`
+    "SELECT id, role, content, created_at FROM chat_messages WHERE user_id = ? ORDER BY id ASC"
   ).bind(userId).all();
-  return results;
+  const chat = [];
+  const upgrades = [];
+  for (const { id, role, content, created_at: createdAt } of results) {
+    if (content.startsWith(CIPHER_PREFIX)) {
+      const text = await decryptText(key, userId, role, content);
+      if (text !== null) chat.push({ role, content: text });
+    } else if (createdAt < PLAINTEXT_CUTOFF) {
+      chat.push({ role, content });
+      upgrades.push(
+        env.DB.prepare("UPDATE chat_messages SET content = ? WHERE id = ?")
+          .bind(await encryptText(key, userId, role, content), id)
+      );
+    }
+  }
+  if (upgrades.length) await env.DB.batch(upgrades);
+  return chat.slice(-MAX_CHAT_RETURNED);
 }
 
 function cartStatements(env, userId, items) {
@@ -128,9 +184,11 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
     }
     if (!messages) return fail(400, "Messages must be 1-10 entries of {role, content}");
     const now = Date.now();
-    const statements = messages.map((m) =>
+    const key = await chatKey(env);
+    const sealed = await Promise.all(messages.map((m) => encryptText(key, userId, m.role, m.content)));
+    const statements = messages.map((m, i) =>
       env.DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES (?, ?, ?, ?)")
-        .bind(userId, m.role, m.content, now)
+        .bind(userId, m.role, sealed[i], now)
     );
     // Keep only the most recent rows so one account cannot grow without limit.
     statements.push(
