@@ -1,13 +1,12 @@
 import { CATALOG } from "./catalog.js";
-import { scramble, seal, open, openOldChat } from "./vault.js";
+import { scramble, seal, open, openOldChat, chatOwner, sealBytes, openBytes } from "./vault.js";
 
 // Account data for logged-in users, stored in Cloudflare D1 (the DB binding).
 // Every function here takes the already-verified session user, so a request can
 // only ever touch rows that belong to its own Google account id.
 // What gets stored is scrambled by vault.js; `uid` is the scrambled form of that id.
 
-const MAX_CHAT_ROWS = 200;
-const MAX_CHAT_RETURNED = 40;
+const MAX_CHAT_KEPT = 40;
 const MAX_CHAT_BATCH = 10;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_CART_ITEMS = 50;
@@ -160,12 +159,42 @@ async function loadCart(env, sub, uid) {
   return items.filter((item) => item !== null).map((item) => JSON.parse(item));
 }
 
-async function loadChat(env, sub, uid) {
+// A chat is one row under an id used nowhere else, so it shows neither who it belongs to
+// nor how many messages it holds. Returns the row's id, the stored value and the messages.
+async function readChat(env, sub) {
+  const owner = await chatOwner(env, sub);
+  const row = await env.DB.prepare("SELECT messages FROM chat_logs WHERE owner = ?").bind(owner).first();
+  const stored = row ? new Uint8Array(row.messages) : null;
+  const text = stored ? await openBytes(env, `${sub}:chat`, stored) : null;
+  return { owner, stored, messages: text === null ? [] : JSON.parse(text) };
+}
+
+// Writes only if the row is still as it was read, so two saves at once cannot lose messages.
+async function changeChat(env, sub, change) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { owner, stored, messages } = await readChat(env, sub);
+    const next = await sealBytes(env, `${sub}:chat`, JSON.stringify(change(messages).slice(-MAX_CHAT_KEPT)));
+    const write = stored === null
+      ? env.DB.prepare("INSERT INTO chat_logs (owner, messages) VALUES (?, ?) ON CONFLICT(owner) DO NOTHING").bind(owner, next)
+      : env.DB.prepare("UPDATE chat_logs SET messages = ? WHERE owner = ? AND messages = ?").bind(next, owner, stored);
+    if ((await write.run()).meta.changes > 0) return;
+  }
+  throw new Error("Chat changed too often to save");
+}
+
+// Moves messages saved one per row into the single chat row.
+async function gatherOldChat(env, sub, uid) {
   const { results } = await env.DB.prepare(
-    "SELECT role, content FROM chat_messages WHERE user_id = ? ORDER BY id ASC"
+    "SELECT id, role, content FROM chat_messages WHERE user_id = ? ORDER BY id ASC"
   ).bind(uid).all();
-  const chat = await Promise.all(results.map(async ({ role, content }) => ({ role, content: await open(env, `${sub}:${role}`, content) })));
-  return chat.filter((message) => message.content !== null).slice(-MAX_CHAT_RETURNED);
+  if (!results.length) return;
+  const old = [];
+  for (const { role, content } of results) {
+    const text = await open(env, `${sub}:${role}`, content);
+    if (text !== null) old.push({ role, content: text });
+  }
+  await changeChat(env, sub, (current) => (current.length ? current : old));
+  await env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ? AND id <= ?").bind(uid, results.at(-1).id).run();
 }
 
 async function cartStatements(env, sub, uid, items) {
@@ -193,8 +222,10 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
   const { uid, row: account } = await findAccount(env, sub);
   if (!account) return fail(401, "Account not found. Please log in again.");
 
+  await gatherOldChat(env, sub, uid);
+
   if (method === "GET" && pathname === "/api/me/data") {
-    const [chat, cart] = await Promise.all([loadChat(env, sub, uid), loadCart(env, sub, uid)]);
+    const [{ messages: chat }, cart] = await Promise.all([readChat(env, sub), loadCart(env, sub, uid)]);
     return ok({ chat, cart });
   }
 
@@ -223,26 +254,12 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
     }
     if (!messages) return fail(400, "Messages must be 1-10 entries of {role, content}");
     if (!(await spendWrites(env, uid, 1 + 4 * messages.length))) return tooMuch();
-    const now = Date.now();
-    const sealed = await Promise.all(messages.map((m) => seal(env, `${sub}:${m.role}`, m.content)));
-    const statements = messages.map((m, i) =>
-      env.DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES (?, ?, ?, ?)")
-        .bind(uid, m.role, sealed[i], now)
-    );
-    // Keep only the most recent rows so one account cannot grow without limit.
-    statements.push(
-      env.DB.prepare(
-        `DELETE FROM chat_messages WHERE user_id = ? AND id NOT IN (
-           SELECT id FROM chat_messages WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_CHAT_ROWS}
-         )`
-      ).bind(uid, uid)
-    );
-    await env.DB.batch(statements);
+    await changeChat(env, sub, (current) => [...current, ...messages]);
     return ok({ saved: messages.length });
   }
 
   if (method === "DELETE" && pathname === "/api/me/chat") {
-    await env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(uid).run();
+    await env.DB.prepare("DELETE FROM chat_logs WHERE owner = ?").bind(await chatOwner(env, sub)).run();
     return ok({ cleared: true });
   }
 
@@ -286,7 +303,7 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
 
   if (method === "DELETE" && pathname === "/api/me") {
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(uid),
+      env.DB.prepare("DELETE FROM chat_logs WHERE owner = ?").bind(await chatOwner(env, sub)),
       env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(uid),
       env.DB.prepare("DELETE FROM orders WHERE user_id = ?").bind(uid),
       env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid)

@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
 import worker from "../cloudflare-worker.js";
 import { createFakeD1 } from "./helpers/d1.mjs";
-import { scramble, open } from "../vault.js";
+import { scramble, open, chatOwner } from "../vault.js";
 
 const SECRET = "test-session-secret";
 let ipCounter = 0;
@@ -153,7 +153,7 @@ describe("Saved chat", () => {
     assert.strictEqual((await (await call("/api/me/data", { token: tokenFor("bob") })).json()).chat.length, 1);
   });
 
-  it("returns only the latest 40 and stores at most 200 per user", async () => {
+  it("keeps only the latest 40, all in one row per user", async () => {
     const token = tokenFor("ann");
     for (let batch = 0; batch < 22; batch++) {
       const messages = Array.from({ length: 10 }, (_, i) => ({ role: "user", content: `m${batch * 10 + i}` }));
@@ -162,7 +162,7 @@ describe("Saved chat", () => {
     const { chat } = await (await call("/api/me/data", { token })).json();
     assert.strictEqual(chat.length, 40);
     assert.strictEqual(chat.at(-1).content, "m219");
-    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = '${ANN}'`)[0].n, 200);
+    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_logs")[0].n, 1);
   });
 
   it("rejects bad messages", async () => {
@@ -240,7 +240,8 @@ describe("Delete account", () => {
     }
     const resp = await call("/api/me", { method: "DELETE", token: tokenFor("ann") });
     assert.strictEqual(resp.status, 200);
-    for (const table of ["chat_messages", "cart_items", "orders"]) {
+    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_logs")[0].n, 1);
+    for (const table of ["cart_items", "orders"]) {
       assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = '${ANN}'`)[0].n, 0, table);
     }
     assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM users WHERE id = '${ANN}'`)[0].n, 0);
@@ -258,7 +259,7 @@ describe("Delete account", () => {
     assert.strictEqual(chat.status, 401);
     assert.strictEqual(order.status, 401);
     assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM cart_items WHERE user_id = '${ANN}'`)[0].n, 0);
-    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = '${ANN}'`)[0].n, 0);
+    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_logs")[0].n, 0);
     assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM orders WHERE user_id = '${ANN}'`)[0].n, 0);
   });
 });
@@ -313,7 +314,7 @@ describe("Login creates the user", () => {
 });
 
 describe("The database alone is unreadable", () => {
-  const dump = () => JSON.stringify(["users", "chat_messages", "cart_items", "orders"].map((t) => DB.rows(`SELECT * FROM ${t}`)));
+  const dump = () => JSON.stringify(["users", "chat_logs", "chat_messages", "cart_items", "orders"].map((t) => DB.rows(`SELECT * FROM ${t}`)));
   const messages = [{ role: "user", content: "my secret \u{1F98C}" }, { role: "assistant", content: "Safe with me" }];
 
   it("stores no readable ids, chat, cart or orders", async () => {
@@ -324,22 +325,33 @@ describe("The database alone is unreadable", () => {
     for (const plain of ['"ann"', "secret", "Safe with", phone.id, phone.name, donut.name]) {
       assert.ok(!dump().includes(plain), plain);
     }
-    for (const row of DB.rows("SELECT user_id, content FROM chat_messages")) {
-      assert.match(row.user_id, /^[\u2200-\u223F]+$/);
-      assert.match(row.content, /^[\u2200-\u223F]+$/);
-    }
+    const rows = DB.rows("SELECT owner, messages FROM chat_logs");
+    assert.strictEqual(rows.length, 1);
+    assert.match(rows[0].owner, /^[\u2200-\u223F]{22}$/);
+    assert.ok(rows[0].messages instanceof Uint8Array);
+    assert.ok(!Buffer.from(rows[0].messages).includes("secret"));
+    assert.notStrictEqual(rows[0].owner, ANN); // cannot be matched to the users table
   });
 
-  it("drops messages that were edited, relabelled or moved", async () => {
+  it("drops a chat that was edited or moved to someone else", async () => {
     const token = tokenFor("ann");
     await call("/api/me/chat", { method: "POST", token, body: { messages } });
-    const [first, second] = DB.rows("SELECT id, content FROM chat_messages ORDER BY id");
-    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES (?, 'user', ?, 1)").bind(BOB, first.content).run();
-    await DB.prepare("UPDATE chat_messages SET role = 'assistant' WHERE id = ?").bind(first.id).run();
-    await DB.prepare("UPDATE chat_messages SET content = 'forged' WHERE id = ?").bind(second.id).run();
+    const [{ owner, messages: sealed }] = DB.rows("SELECT owner, messages FROM chat_logs");
+    const bobOwner = await chatOwner(env, "bob");
+    await DB.prepare("INSERT INTO chat_logs (owner, messages) VALUES (?, ?)").bind(bobOwner, sealed).run();
+    await DB.prepare("UPDATE chat_logs SET messages = x'00ff00ff' WHERE owner = ?").bind(owner).run();
     for (const who of ["ann", "bob"]) {
       assert.deepStrictEqual((await (await call("/api/me/data", { token: tokenFor(who) })).json()).chat, []);
     }
+  });
+
+  it("loses nothing when two saves arrive at once", async () => {
+    const token = tokenFor("ann");
+    await Promise.all(["one", "two", "three"].map((content) =>
+      call("/api/me/chat", { method: "POST", token, body: { messages: [{ role: "user", content }] } })
+    ));
+    const { chat } = await (await call("/api/me/data", { token })).json();
+    assert.deepStrictEqual(chat.map((m) => m.content).sort(), ["one", "three", "two"]);
   });
 
   it("converts an account saved before scrambling, keeping its data", async () => {
@@ -354,6 +366,7 @@ describe("The database alone is unreadable", () => {
       assert.deepStrictEqual(data.chat, [{ role: "user", content: "old hello" }]);
       assert.deepStrictEqual(data.cart, [phone]);
     }
+    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_messages")[0].n, 0);
     const { orders } = await (await call("/api/orders", { token })).json();
     assert.strictEqual(orders[0].total, 12.5);
     assert.deepStrictEqual(orders[0].items, [donut]);

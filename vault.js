@@ -67,3 +67,30 @@ export async function openOldChat(env, context, stored) {
     return null;
   }
 }
+
+// Chats are the bulk of the database, so they are kept as small as possible:
+// compressed, then encrypted, then stored as raw bytes.
+const pipe = async (bytes, transform) =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer());
+
+export async function chatOwner(env, sub) {
+  return (await scramble(env, `chat:${sub}`)).slice(0, 22); // 132 bits of the keyed hash
+}
+
+export async function sealBytes(env, context, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const packed = await pipe(encoder.encode(text), new CompressionStream("deflate-raw"));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt(params(iv, context), await dataKey(env), packed));
+  return new Uint8Array([...iv, ...sealed]);
+}
+
+// D1 hands a BLOB back as a plain array of numbers. Returns null if it was altered.
+export async function openBytes(env, context, stored) {
+  try {
+    const bytes = new Uint8Array(stored);
+    const packed = await crypto.subtle.decrypt(params(bytes.slice(0, 12), context), await dataKey(env), bytes.slice(12));
+    return new TextDecoder().decode(await pipe(packed, new DecompressionStream("deflate-raw")));
+  } catch {
+    return null;
+  }
+}
