@@ -154,9 +154,11 @@
   // --- naughty or nice. Names stay on the page; the same name always gets the same verdict. ---
   const NAUGHTY = ["You know what you did.", "Ate the last donut. Said nothing.", "Left Moosy on read.", "Filled the sack, then walked away.", "Asked if he was a reindeer.", "Put the milk back empty.", "Never reads the instructions."];
   const NICE = ["Barely.", "Moosy checked twice. He's shocked.", "Don't ruin it.", "Probably a typo.", "This once."];
-  const KNOWN = { moosy: ["NICE", "Obviously."], "moosy claus": ["NICE", "Wrote the list."], santa: ["NAUGHTY", "Stole Moosy's idea."], "santa claus": ["NAUGHTY", "Stole Moosy's idea."], rudolph: ["NAUGHTY", "Reindeer."] };
+  const KNOWN = { moosy: ["NICE", "Obviously."], "moosy claus": ["NICE", "Wrote the list."], santa: ["NAUGHTY", "Stole Moosy's idea."], "santa claus": ["NAUGHTY", "Stole Moosy's idea."], rudolph: ["NAUGHTY", "Reindeer."],
+    ishaan: ["NAUGHTY", "Ate his own donuts."], sapna: ["NAUGHTY", "You know what you did."], dhruva: ["NICE", "Moosy's favorite."], ritesh: ["NICE", "Moosy checked twice."] };
   function judge(name) {
     const key = name.toLowerCase(); if (Object.hasOwn(KNOWN, key)) return KNOWN[key];
+    const who = key.match(/\b(ishaan|sapna|dhruva|ritesh)\b/); if (who) return KNOWN[who[1]]; // with a last name too
     if (key.includes("moosy")) return ["NICE", "Runs in the family."];
     let h = 7; for (const c of key) h = (h * 31 + c.codePointAt(0)) >>> 0;
     const naughty = h % 10 < 7, lines = naughty ? NAUGHTY : NICE;
