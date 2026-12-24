@@ -13,25 +13,8 @@
   const deck = (lines) => { let left = []; return () => { if (!left.length) left = [...lines].sort(() => Math.random() - .5); return left.pop(); }; };
   $(".w-toast").setAttribute("role", "status");
 
-  // --- red banner: counts down, then gloats ---
-  const some = (n, word) => `${n} ${word}${n === 1 ? "" : "S"}`;
-  function news() {
-    const now = new Date(), december = now.getMonth() === 11;
-    if (december && now.getDate() < 25) {
-      const m = Math.ceil((new Date(now.getFullYear(), 11, 25) - now) / 6e4), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24;
-      const left = d ? some(d, "DAY") + (h ? " " + some(h, "HOUR") : "") : h ? some(h, "HOUR") + (m % 60 ? " " + some(m % 60, "MINUTE") : "") : some(m, "MINUTE");
-      return ["❄ ORDER BEFORE MOOSY CLAUS LEAVES TOWN", "❄ MOOSY CLAUS LEAVES IN " + left];
-    }
-    if (december && now.getDate() === 25) return ["❄ MOOSY CLAUS HAS LEFT TOWN. TOUGH LUCK"];
-    return ["❄ MOOSY CLAUS IS UNEMPLOYED UNTIL NEXT DECEMBER"];
-  }
-  let shown = news(); winter.banner(shown);
-  setInterval(() => {
-    const next = news();
-    if (next.length !== shown.length) winter.banner(next); // he's just left
-    else next.forEach((line, i) => { if (line !== shown[i]) winter.strip.querySelectorAll("span").forEach((s) => { if (s.textContent === shown[i]) s.textContent = line; }); });
-    shown = next;
-  }, 15000);
+  // --- red banner ---
+  winter.banner(["❄ ORDER BEFORE MOOSY CLAUS LEAVES TOWN"]);
 
   // --- string lights, with a sleigh bell hanging off the end ---
   header.prepend(el("div", "c-lights", "", { "aria-hidden": "true" }));
