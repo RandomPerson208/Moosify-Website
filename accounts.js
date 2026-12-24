@@ -1,8 +1,10 @@
 import { CATALOG } from "./catalog.js";
+import { scramble, seal, open, openOldChat } from "./vault.js";
 
 // Account data for logged-in users, stored in Cloudflare D1 (the DB binding).
 // Every function here takes the already-verified session user, so a request can
 // only ever touch rows that belong to its own Google account id.
+// What gets stored is scrambled by vault.js; `uid` is the scrambled form of that id.
 
 const MAX_CHAT_ROWS = 200;
 const MAX_CHAT_RETURNED = 40;
@@ -16,48 +18,6 @@ export const DAILY_WRITE_BUDGET = 3000;
 
 const randomKey = () => crypto.randomUUID();
 
-// Chat text is stored encrypted (AES-GCM), so the database only holds ciphertext.
-// The key comes from SESSION_SECRET: changing that secret makes older chats unreadable.
-const CIPHER_PREFIX = "enc:v1:";
-// Rows written before this date may still be plain text and get encrypted on first read.
-// Plain text dated later was not written by this code, so it is ignored.
-const PLAINTEXT_CUTOFF = Date.UTC(2027, 0, 1);
-const encoder = new TextEncoder();
-
-async function chatKey(env) {
-  const material = await crypto.subtle.importKey("raw", encoder.encode(env.SESSION_SECRET), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode("moosify-chat-v1") },
-    material,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"]
-  );
-}
-
-const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
-const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-
-// The owner and role are authenticated too, so a row cannot be moved to another account or speaker.
-const cipherParams = (iv, userId, role) => ({ name: "AES-GCM", iv, additionalData: encoder.encode(`${userId}:${role}`) });
-
-async function encryptText(key, userId, role, text) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = await crypto.subtle.encrypt(cipherParams(iv, userId, role), key, encoder.encode(text));
-  return `${CIPHER_PREFIX}${toBase64(iv)}:${toBase64(new Uint8Array(sealed))}`;
-}
-
-// Returns null when the stored value was altered or was sealed with another key.
-async function decryptText(key, userId, role, stored) {
-  try {
-    const [iv, sealed] = stored.slice(CIPHER_PREFIX.length).split(":").map(fromBase64);
-    const opened = await crypto.subtle.decrypt(cipherParams(iv, userId, role), key, sealed);
-    return new TextDecoder().decode(opened);
-  } catch {
-    return null;
-  }
-}
-
 function ok(body, status = 200) {
   return { status, body };
 }
@@ -66,8 +26,61 @@ function fail(status, error) {
   return { status, body: { error } };
 }
 
+const sealOptional = (env, context, value) => (value ? seal(env, context, value) : null);
+const sealOrder = (env, sub, totalCents, items) => seal(env, `${sub}:order`, JSON.stringify({ totalCents, items }));
+const sealCartItem = async (env, sub, item) => [
+  await scramble(env, `${sub}:${item.id}`),
+  await seal(env, `${sub}:cart`, JSON.stringify(item))
+];
+
+// Accounts saved before scrambling are converted the first time their owner comes back.
+// Returns the scrambled id, and the user row if there is one.
+async function findAccount(env, sub) {
+  const uid = await scramble(env, sub);
+  const byId = (id) => env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
+  const row = await byId(uid);
+  if (row) return { uid, row };
+  const old = await byId(sub);
+  if (!old) return { uid, row: null };
+
+  // Every statement is keyed on the old id, so two requests converting at once do no harm.
+  const rows = async (sql) => (await env.DB.prepare(sql).bind(sub).all()).results;
+  const statements = [
+    env.DB.prepare("UPDATE users SET id = ?, email = ?, name = ?, picture = ? WHERE id = ?").bind(
+      uid,
+      await sealOptional(env, `${sub}:email`, old.email),
+      await sealOptional(env, `${sub}:name`, old.name),
+      await sealOptional(env, `${sub}:picture`, old.picture),
+      sub
+    )
+  ];
+  for (const chat of await rows("SELECT id, role, content FROM chat_messages WHERE user_id = ?")) {
+    const text = await openOldChat(env, `${sub}:${chat.role}`, chat.content);
+    statements.push(
+      env.DB.prepare("UPDATE chat_messages SET user_id = ?, content = ? WHERE id = ?")
+        .bind(uid, text === null ? chat.content : await seal(env, `${sub}:${chat.role}`, text), chat.id)
+    );
+  }
+  for (const item of await rows("SELECT product_id AS id, name, price, quantity FROM cart_items WHERE user_id = ? ORDER BY rowid")) {
+    statements.push(
+      env.DB.prepare(
+        "UPDATE cart_items SET user_id = ?, product_id = ?, name = ?, price = 0, quantity = 0 WHERE user_id = ? AND product_id = ?"
+      ).bind(uid, ...(await sealCartItem(env, sub, item)), sub, item.id)
+    );
+  }
+  for (const order of await rows("SELECT id, total_cents, items_json FROM orders WHERE user_id = ?")) {
+    statements.push(
+      env.DB.prepare("UPDATE orders SET user_id = ?, total_cents = 0, items_json = ? WHERE id = ?")
+        .bind(uid, await sealOrder(env, sub, order.total_cents, JSON.parse(order.items_json)), order.id)
+    );
+  }
+  await env.DB.batch(statements);
+  return { uid, row: await byId(uid) };
+}
+
 export async function upsertUser(env, user) {
   const now = Date.now();
+  const { uid } = await findAccount(env, user.sub);
   await env.DB.prepare(
     `INSERT INTO users (id, email, name, picture, created_at, last_login_at, session_key)
      VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -76,25 +89,34 @@ export async function upsertUser(env, user) {
        name = excluded.name,
        picture = excluded.picture,
        last_login_at = excluded.last_login_at`
-  ).bind(user.sub, user.email ?? null, user.name ?? null, user.picture ?? null, now, now, randomKey()).run();
+  ).bind(
+    uid,
+    await sealOptional(env, `${user.sub}:email`, user.email),
+    await sealOptional(env, `${user.sub}:name`, user.name),
+    await sealOptional(env, `${user.sub}:picture`, user.picture),
+    now,
+    now,
+    randomKey()
+  ).run();
   return (await findSession(env, user.sub))?.session_key ?? "";
 }
 
-export function findSession(env, userId) {
-  return env.DB.prepare("SELECT session_key FROM users WHERE id = ?").bind(userId).first();
+export async function findSession(env, sub) {
+  return (await findAccount(env, sub)).row;
 }
 
 // Logging out: every token made before this stops working, on every device.
-export async function endSessions(env, userId) {
-  await env.DB.prepare("UPDATE users SET session_key = ? WHERE id = ?").bind(randomKey(), userId).run();
+export async function endSessions(env, sub) {
+  const { uid } = await findAccount(env, sub);
+  await env.DB.prepare("UPDATE users SET session_key = ? WHERE id = ?").bind(randomKey(), uid).run();
 }
 
-async function spendWrites(env, userId, rows) {
+async function spendWrites(env, uid, rows) {
   const day = Math.floor(Date.now() / 86_400_000);
   const result = await env.DB.prepare(
     `UPDATE users SET writes_used = CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ?, writes_day = ?
      WHERE id = ? AND CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ? <= ${DAILY_WRITE_BUDGET}`
-  ).bind(day, rows, day, userId, day, rows).run();
+  ).bind(day, rows, day, uid, day, rows).run();
   return result.meta.changes > 0;
 }
 
@@ -129,43 +151,30 @@ function validateChatMessages(messages) {
   return clean;
 }
 
-async function loadCart(env, userId) {
+// Cart and order rows keep their real values inside one sealed field; the number columns stay 0.
+async function loadCart(env, sub, uid) {
   const { results } = await env.DB.prepare(
-    "SELECT product_id AS id, name, price, quantity FROM cart_items WHERE user_id = ? ORDER BY rowid"
-  ).bind(userId).all();
-  return results;
+    "SELECT name FROM cart_items WHERE user_id = ? ORDER BY rowid"
+  ).bind(uid).all();
+  const items = await Promise.all(results.map((row) => open(env, `${sub}:cart`, row.name)));
+  return items.filter((item) => item !== null).map((item) => JSON.parse(item));
 }
 
-async function loadChat(env, userId) {
-  const key = await chatKey(env);
+async function loadChat(env, sub, uid) {
   const { results } = await env.DB.prepare(
-    "SELECT id, role, content, created_at FROM chat_messages WHERE user_id = ? ORDER BY id ASC"
-  ).bind(userId).all();
-  const chat = [];
-  const upgrades = [];
-  for (const { id, role, content, created_at: createdAt } of results) {
-    if (content.startsWith(CIPHER_PREFIX)) {
-      const text = await decryptText(key, userId, role, content);
-      if (text !== null) chat.push({ role, content: text });
-    } else if (createdAt < PLAINTEXT_CUTOFF) {
-      chat.push({ role, content });
-      upgrades.push(
-        env.DB.prepare("UPDATE chat_messages SET content = ? WHERE id = ?")
-          .bind(await encryptText(key, userId, role, content), id)
-      );
-    }
-  }
-  if (upgrades.length) await env.DB.batch(upgrades);
-  return chat.slice(-MAX_CHAT_RETURNED);
+    "SELECT role, content FROM chat_messages WHERE user_id = ? ORDER BY id ASC"
+  ).bind(uid).all();
+  const chat = await Promise.all(results.map(async ({ role, content }) => ({ role, content: await open(env, `${sub}:${role}`, content) })));
+  return chat.filter((message) => message.content !== null).slice(-MAX_CHAT_RETURNED);
 }
 
-function cartStatements(env, userId, items) {
-  const statements = [env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(userId)];
+async function cartStatements(env, sub, uid, items) {
+  const statements = [env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(uid)];
   for (const item of items) {
     statements.push(
       env.DB.prepare(
-        "INSERT INTO cart_items (user_id, product_id, name, price, quantity) VALUES (?, ?, ?, ?, ?)"
-      ).bind(userId, item.id, item.name, item.price, item.quantity)
+        "INSERT INTO cart_items (user_id, product_id, name, price, quantity) VALUES (?, ?, ?, 0, 0)"
+      ).bind(uid, ...(await sealCartItem(env, sub, item)))
     );
   }
   return statements;
@@ -178,14 +187,14 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
   if (!isAccountPath) return null;
   if (!env.DB) return fail(503, "Saved accounts are not set up on this server");
   if (!user?.sub) return fail(401, "Authentication required. Please log in.");
-  const userId = user.sub;
+  const sub = user.sub;
   // A token stays valid for 24 hours, so after DELETE /api/me it must not be able to
   // write rows for an account that no longer exists.
-  const account = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first();
+  const { uid, row: account } = await findAccount(env, sub);
   if (!account) return fail(401, "Account not found. Please log in again.");
 
   if (method === "GET" && pathname === "/api/me/data") {
-    const [chat, cart] = await Promise.all([loadChat(env, userId), loadCart(env, userId)]);
+    const [chat, cart] = await Promise.all([loadChat(env, sub, uid), loadCart(env, sub, uid)]);
     return ok({ chat, cart });
   }
 
@@ -197,10 +206,10 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!items) return fail(400, "Cart must be a list of up to 50 items with id, name, price and quantity");
-    const saved = await loadCart(env, userId);
+    const saved = await loadCart(env, sub, uid);
     if (JSON.stringify(saved) !== JSON.stringify(items)) {
-      if (!(await spendWrites(env, userId, 2 + 2 * (saved.length + items.length)))) return tooMuch();
-      await env.DB.batch(cartStatements(env, userId, items));
+      if (!(await spendWrites(env, uid, 2 + 2 * (saved.length + items.length)))) return tooMuch();
+      await env.DB.batch(await cartStatements(env, sub, uid, items));
     }
     return ok({ cart: items });
   }
@@ -213,13 +222,12 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!messages) return fail(400, "Messages must be 1-10 entries of {role, content}");
-    if (!(await spendWrites(env, userId, 1 + 4 * messages.length))) return tooMuch();
+    if (!(await spendWrites(env, uid, 1 + 4 * messages.length))) return tooMuch();
     const now = Date.now();
-    const key = await chatKey(env);
-    const sealed = await Promise.all(messages.map((m) => encryptText(key, userId, m.role, m.content)));
+    const sealed = await Promise.all(messages.map((m) => seal(env, `${sub}:${m.role}`, m.content)));
     const statements = messages.map((m, i) =>
       env.DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES (?, ?, ?, ?)")
-        .bind(userId, m.role, sealed[i], now)
+        .bind(uid, m.role, sealed[i], now)
     );
     // Keep only the most recent rows so one account cannot grow without limit.
     statements.push(
@@ -227,29 +235,29 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
         `DELETE FROM chat_messages WHERE user_id = ? AND id NOT IN (
            SELECT id FROM chat_messages WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_CHAT_ROWS}
          )`
-      ).bind(userId, userId)
+      ).bind(uid, uid)
     );
     await env.DB.batch(statements);
     return ok({ saved: messages.length });
   }
 
   if (method === "DELETE" && pathname === "/api/me/chat") {
-    await env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(userId).run();
+    await env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(uid).run();
     return ok({ cleared: true });
   }
 
   if (method === "GET" && pathname === "/api/orders") {
     const { results } = await env.DB.prepare(
-      `SELECT id, total_cents, items_json, created_at FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_ORDERS_RETURNED}`
-    ).bind(userId).all();
-    return ok({
-      orders: results.map((row) => ({
-        id: row.id,
-        total: row.total_cents / 100,
-        items: JSON.parse(row.items_json),
-        createdAt: row.created_at
-      }))
-    });
+      `SELECT id, items_json, created_at FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_ORDERS_RETURNED}`
+    ).bind(uid).all();
+    const orders = [];
+    for (const row of results) {
+      const stored = await open(env, `${sub}:order`, row.items_json);
+      if (stored === null) continue;
+      const { totalCents, items } = JSON.parse(stored);
+      orders.push({ id: row.id, total: totalCents / 100, items, createdAt: row.created_at });
+    }
+    return ok({ orders });
   }
 
   if (method === "POST" && pathname === "/api/orders") {
@@ -260,28 +268,28 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
       return fail(400, e.message);
     }
     if (!items) return fail(400, "An order needs 1-50 items with id, name, price and quantity");
-    if (!(await spendWrites(env, userId, 8 + 2 * items.length))) return tooMuch();
+    if (!(await spendWrites(env, uid, 8 + 2 * items.length))) return tooMuch();
     const totalCents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const results = await env.DB.batch([
       env.DB.prepare("INSERT INTO orders (user_id, total_cents, items_json, created_at) VALUES (?, ?, ?, ?)")
-        .bind(userId, totalCents, JSON.stringify(items), Date.now()),
-      env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(userId),
+        .bind(uid, 0, await sealOrder(env, sub, totalCents, items), Date.now()),
+      env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(uid),
       // Keep only the newest orders so one account cannot grow without limit.
       env.DB.prepare(
         `DELETE FROM orders WHERE user_id = ? AND id NOT IN (
            SELECT id FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ${MAX_ORDERS_STORED}
          )`
-      ).bind(userId, userId)
+      ).bind(uid, uid)
     ]);
     return ok({ order: { id: results[0].meta.last_row_id, total: totalCents / 100, items } }, 201);
   }
 
   if (method === "DELETE" && pathname === "/api/me") {
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(userId),
-      env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(userId),
-      env.DB.prepare("DELETE FROM orders WHERE user_id = ?").bind(userId),
-      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId)
+      env.DB.prepare("DELETE FROM chat_messages WHERE user_id = ?").bind(uid),
+      env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(uid),
+      env.DB.prepare("DELETE FROM orders WHERE user_id = ?").bind(uid),
+      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid)
     ]);
     return ok({ deleted: true });
   }

@@ -3,11 +3,14 @@ import assert from "node:assert";
 import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
 import worker from "../cloudflare-worker.js";
 import { createFakeD1 } from "./helpers/d1.mjs";
+import { scramble, open } from "../vault.js";
 
 const SECRET = "test-session-secret";
 let ipCounter = 0;
 let DB;
 let env;
+let ANN;
+let BOB;
 
 const b64url = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
 
@@ -43,6 +46,8 @@ const donut = { id: "donut-sprinkle", name: "Rainbow Sprinkle Box", price: 18, q
 beforeEach(async () => {
   DB = createFakeD1();
   env = { SESSION_SECRET: SECRET, GOOGLE_CLIENT_ID: "test-client-id", DB };
+  ANN = await scramble(env, "ann");
+  BOB = await scramble(env, "bob");
   for (const id of ["ann", "bob"]) {
     await DB.prepare("INSERT INTO users (id, created_at, last_login_at) VALUES (?, 1, 1)").bind(id).run();
   }
@@ -138,33 +143,6 @@ describe("Saved chat", () => {
     assert.deepStrictEqual(data.chat, [...first, ...second]);
   });
 
-  it("stores only ciphertext and drops rows edited in the database", async () => {
-    const token = tokenFor("ann");
-    const messages = [{ role: "user", content: "my secret \u{1F98C}" }, { role: "assistant", content: "Safe with me" }];
-    await call("/api/me/chat", { method: "POST", token, body: { messages } });
-    const rows = DB.rows("SELECT id, content FROM chat_messages ORDER BY id");
-    for (const row of rows) assert.match(row.content, /^enc:v1:/);
-    assert.ok(!JSON.stringify(rows).includes("secret"));
-
-    // Ciphertext moved to another account, or relabelled as another speaker, does not open
-    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES ('bob', 'user', ?, 1)").bind(rows[0].content).run();
-    assert.deepStrictEqual((await (await call("/api/me/data", { token: tokenFor("bob") })).json()).chat, []);
-    await DB.prepare("UPDATE chat_messages SET role = 'assistant' WHERE id = ?").bind(rows[0].id).run();
-    // Plain text typed over a row after the cutoff is ignored
-    await DB.prepare("UPDATE chat_messages SET content = 'forged', created_at = ? WHERE id = ?").bind(Date.UTC(2027, 1, 1), rows[1].id).run();
-    assert.deepStrictEqual((await (await call("/api/me/data", { token })).json()).chat, []);
-  });
-
-  it("encrypts older plain-text rows when they are first read", async () => {
-    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES ('ann', 'user', 'old hello', 1)").run();
-    const token = tokenFor("ann");
-    for (let read = 0; read < 2; read++) {
-      const { chat } = await (await call("/api/me/data", { token })).json();
-      assert.deepStrictEqual(chat, [{ role: "user", content: "old hello" }]);
-    }
-    assert.match(DB.rows("SELECT content FROM chat_messages")[0].content, /^enc:v1:/);
-  });
-
   it("clear chat deletes only that user's messages", async () => {
     const msg = [{ role: "user", content: "hello" }];
     await call("/api/me/chat", { method: "POST", token: tokenFor("ann"), body: { messages: msg } });
@@ -184,7 +162,7 @@ describe("Saved chat", () => {
     const { chat } = await (await call("/api/me/data", { token })).json();
     assert.strictEqual(chat.length, 40);
     assert.strictEqual(chat.at(-1).content, "m219");
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = 'ann'")[0].n, 200);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = '${ANN}'`)[0].n, 200);
   });
 
   it("rejects bad messages", async () => {
@@ -237,11 +215,11 @@ describe("Orders", () => {
     for (let i = 0; i < 103; i++) {
       await call("/api/orders", { method: "POST", token, body: { items: [{ ...donut, quantity: (i % 5) + 1 }] } });
     }
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM orders WHERE user_id = 'ann'")[0].n, 100);
-    const oldest = DB.rows("SELECT MIN(id) AS id FROM orders WHERE user_id = 'ann'")[0].id;
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM orders WHERE user_id = '${ANN}'`)[0].n, 100);
+    const oldest = DB.rows(`SELECT MIN(id) AS id FROM orders WHERE user_id = '${ANN}'`)[0].id;
     assert.strictEqual(oldest, 4);
     await call("/api/orders", { method: "POST", token: tokenFor("bob"), body: { items: [donut] } });
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM orders WHERE user_id = 'bob'")[0].n, 1);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM orders WHERE user_id = '${BOB}'`)[0].n, 1);
   });
 
   it("rejects an empty or invalid order", async () => {
@@ -263,11 +241,11 @@ describe("Delete account", () => {
     const resp = await call("/api/me", { method: "DELETE", token: tokenFor("ann") });
     assert.strictEqual(resp.status, 200);
     for (const table of ["chat_messages", "cart_items", "orders"]) {
-      assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = 'ann'`)[0].n, 0, table);
+      assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = '${ANN}'`)[0].n, 0, table);
     }
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM users WHERE id = 'ann'")[0].n, 0);
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM users WHERE id = 'bob'")[0].n, 1);
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM orders WHERE user_id = 'bob'")[0].n, 1);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM users WHERE id = '${ANN}'`)[0].n, 0);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM users WHERE id = '${BOB}'`)[0].n, 1);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM orders WHERE user_id = '${BOB}'`)[0].n, 1);
   });
 
   it("a deleted account's still-valid token cannot write data back", async () => {
@@ -279,9 +257,9 @@ describe("Delete account", () => {
     assert.strictEqual(cart.status, 401);
     assert.strictEqual(chat.status, 401);
     assert.strictEqual(order.status, 401);
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM cart_items WHERE user_id = 'ann'")[0].n, 0);
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = 'ann'")[0].n, 0);
-    assert.strictEqual(DB.rows("SELECT COUNT(*) AS n FROM orders WHERE user_id = 'ann'")[0].n, 0);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM cart_items WHERE user_id = '${ANN}'`)[0].n, 0);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = '${ANN}'`)[0].n, 0);
+    assert.strictEqual(DB.rows(`SELECT COUNT(*) AS n FROM orders WHERE user_id = '${ANN}'`)[0].n, 0);
   });
 });
 
@@ -306,15 +284,15 @@ describe("Login creates the user", () => {
       assert.strictEqual(resp.status, 200);
       const data = await resp.json();
       assert.strictEqual(data.persistence, true);
-      let rows = DB.rows("SELECT * FROM users WHERE id = 'g-123'");
+      const uid = await scramble(env, "g-123");
+      let rows = DB.rows(`SELECT * FROM users WHERE id = '${uid}'`);
       assert.strictEqual(rows.length, 1);
-      assert.strictEqual(rows[0].id, "g-123");
-      assert.strictEqual(rows[0].name, "Ann");
+      assert.ok(!/g-123|ann@|"Ann"|img/.test(JSON.stringify(rows)));
 
       await call("/api/login", { method: "POST", body: { credential: googleToken("Ann Renamed") } });
-      rows = DB.rows("SELECT * FROM users WHERE id = 'g-123'");
+      rows = DB.rows(`SELECT * FROM users WHERE id = '${uid}'`);
       assert.strictEqual(rows.length, 1);
-      assert.strictEqual(rows[0].name, "Ann Renamed");
+      assert.strictEqual(await open(env, "g-123:name", rows[0].name), "Ann Renamed");
 
       // A correctly signed Google token with no expiry must be refused
       const noExp = await call("/api/login", { method: "POST", body: { credential: googleToken("Ann", { exp: undefined }) } });
@@ -331,5 +309,56 @@ describe("Login creates the user", () => {
   it("still logs in when the database is not bound", async () => {
     const resp = await call("/api/login", { method: "POST", body: { credential: "bad.token.here" } }, { SESSION_SECRET: SECRET, GOOGLE_CLIENT_ID: "x" });
     assert.strictEqual(resp.status, 401);
+  });
+});
+
+describe("The database alone is unreadable", () => {
+  const dump = () => JSON.stringify(["users", "chat_messages", "cart_items", "orders"].map((t) => DB.rows(`SELECT * FROM ${t}`)));
+  const messages = [{ role: "user", content: "my secret \u{1F98C}" }, { role: "assistant", content: "Safe with me" }];
+
+  it("stores no readable ids, chat, cart or orders", async () => {
+    const token = tokenFor("ann");
+    await call("/api/me/chat", { method: "POST", token, body: { messages } });
+    await call("/api/orders", { method: "POST", token, body: { items: [donut] } });
+    await call("/api/me/cart", { method: "PUT", token, body: { items: [phone] } });
+    for (const plain of ['"ann"', "secret", "Safe with", phone.id, phone.name, donut.name]) {
+      assert.ok(!dump().includes(plain), plain);
+    }
+    for (const row of DB.rows("SELECT user_id, content FROM chat_messages")) {
+      assert.match(row.user_id, /^[\u2200-\u223F]+$/);
+      assert.match(row.content, /^[\u2200-\u223F]+$/);
+    }
+  });
+
+  it("drops messages that were edited, relabelled or moved", async () => {
+    const token = tokenFor("ann");
+    await call("/api/me/chat", { method: "POST", token, body: { messages } });
+    const [first, second] = DB.rows("SELECT id, content FROM chat_messages ORDER BY id");
+    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES (?, 'user', ?, 1)").bind(BOB, first.content).run();
+    await DB.prepare("UPDATE chat_messages SET role = 'assistant' WHERE id = ?").bind(first.id).run();
+    await DB.prepare("UPDATE chat_messages SET content = 'forged' WHERE id = ?").bind(second.id).run();
+    for (const who of ["ann", "bob"]) {
+      assert.deepStrictEqual((await (await call("/api/me/data", { token: tokenFor(who) })).json()).chat, []);
+    }
+  });
+
+  it("converts an account saved before scrambling, keeping its data", async () => {
+    await DB.prepare("INSERT INTO users (id, email, name, created_at, last_login_at) VALUES ('old', 'old@moosify.com', 'Old Timer', 1, 1)").run();
+    await DB.prepare("INSERT INTO chat_messages (user_id, role, content, created_at) VALUES ('old', 'user', 'old hello', 1)").run();
+    await DB.prepare("INSERT INTO cart_items (user_id, product_id, name, price, quantity) VALUES ('old', ?, ?, ?, ?)").bind(phone.id, phone.name, phone.price, phone.quantity).run();
+    await DB.prepare("INSERT INTO orders (user_id, total_cents, items_json, created_at) VALUES ('old', 1250, ?, 1)").bind(JSON.stringify([donut])).run();
+
+    const token = tokenFor("old");
+    for (let read = 0; read < 2; read++) {
+      const data = await (await call("/api/me/data", { token })).json();
+      assert.deepStrictEqual(data.chat, [{ role: "user", content: "old hello" }]);
+      assert.deepStrictEqual(data.cart, [phone]);
+    }
+    const { orders } = await (await call("/api/orders", { token })).json();
+    assert.strictEqual(orders[0].total, 12.5);
+    assert.deepStrictEqual(orders[0].items, [donut]);
+    for (const plain of ['"old"', "Old Timer", "old@", "old hello", phone.id, phone.name, donut.name, "1250"]) {
+      assert.ok(!dump().includes(plain), plain);
+    }
   });
 });
