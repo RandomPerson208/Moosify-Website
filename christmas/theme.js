@@ -157,6 +157,7 @@
   const KNOWN = { moosy: ["NICE", "Obviously."], "moosy claus": ["NICE", "Wrote the list."], santa: ["NAUGHTY", "Stole Moosy's idea."], "santa claus": ["NAUGHTY", "Stole Moosy's idea."], rudolph: ["NAUGHTY", "Reindeer."] };
   function judge(name) {
     const key = name.toLowerCase(); if (Object.hasOwn(KNOWN, key)) return KNOWN[key];
+    if (key.includes("moosy")) return ["NICE", "Runs in the family."];
     let h = 7; for (const c of key) h = (h * 31 + c.codePointAt(0)) >>> 0;
     const naughty = h % 10 < 7, lines = naughty ? NAUGHTY : NICE;
     return [naughty ? "NAUGHTY" : "NICE", lines[(h >>> 4) % lines.length]];
