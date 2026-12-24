@@ -10,12 +10,16 @@ permissions:
   pages: write
   id-token: write
 
+# One website deploy at a time, so a retry can never put an older version over a newer one
+concurrency:
+  group: moosify-website-deploy
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.second.outputs.page_url || steps.third.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,6 +72,27 @@ jobs:
         with:
           path: _site
 
+      # GitHub sometimes can't find the upload it just finished, so wait and try again
       - name: Deploy website
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait 10 seconds
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+
+      - name: Deploy website (second try)
+        id: second
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait 30 seconds
+        if: steps.second.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy website (last try)
+        id: third
+        if: steps.second.outcome == 'failure'
         uses: actions/deploy-pages@v4
