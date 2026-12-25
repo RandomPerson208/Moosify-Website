@@ -674,6 +674,8 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
       credentials: "include",
       headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}
     });
+    // A failed check says nothing about the session, so keep the token for next time
+    if (!resp.ok) throw new Error(`Auth check failed (${resp.status})`);
     const data = await resp.json();
     if (data.token) {
       // The Worker renewed an older session; keep using the fresh token

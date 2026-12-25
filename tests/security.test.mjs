@@ -116,3 +116,22 @@ describe("Saving", () => {
     assert.deepStrictEqual(site.map(([, id, name, price]) => [id, { name, price: Number(price) }]), [...CATALOG]);
   });
 });
+
+describe("A login that cannot be checked", () => {
+  it("is refused with 'try again', and accepted once the database is back", async () => {
+    const sk = await upsertUser(env, { sub: "ann" });
+    const now = Math.floor(Date.now() / 1000);
+    const head = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: "ann", sk, iat: now, exp: now + 3600 })}`;
+    const token = `${head}.${createHmac("sha256", env.SESSION_SECRET).update(head).digest("base64url")}`;
+    const broken = { ...env, DB: { prepare: () => { throw new Error("database down"); } } };
+    const get = (path, useEnv, method = "GET") => worker.fetch(
+      new Request(`https://api.example.com${path}`, { method, headers: { Authorization: `Bearer ${token}`, "cf-connecting-ip": "10.9.9.9" } }),
+      useEnv,
+      {}
+    );
+    for (const [path, method] of [["/api/auth-status"], ["/api/me/data"], ["/api/orders"], ["/api/logout", "POST"]]) {
+      assert.strictEqual((await get(path, broken, method)).status, 503, path);
+    }
+    assert.strictEqual((await get("/api/me/data", env)).status, 200);
+  });
+});

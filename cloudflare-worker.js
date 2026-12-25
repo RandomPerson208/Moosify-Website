@@ -293,6 +293,9 @@ async function makeSessionToken(user, secret) {
   return `${header}.${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
 }
 
+// The token may be fine, but whether it was logged out cannot be checked right now.
+class SessionUnavailable extends Error {}
+
 async function getAuthenticatedUser(request, env) {
   // Moosify session token in Authorization: Bearer header
   const secret = env?.SESSION_SECRET;
@@ -323,11 +326,13 @@ async function getAuthenticatedUser(request, env) {
         const account = await findSession(env, payload.sub);
         if (!account || account.session_key !== (payload.sk || "")) return null;
       } catch (e) {
-        console.error("Could not check session", e); // saved data is unreachable then anyway
+        console.error("Could not check session", e);
+        throw new SessionUnavailable(); // never accept a login that might have been logged out
       }
     }
     return { email: payload.email, name: payload.name, sub: payload.sub, iat: payload.iat, sk: payload.sk, authTime };
-  } catch {
+  } catch (e) {
+    if (e instanceof SessionUnavailable) throw e;
     return null;
   }
 }
@@ -350,195 +355,99 @@ async function requireAuth(request, env, corsHeaders) {
   return null;
 }
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": PRODUCTION_ORIGIN,
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Credentials": "true",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff"
+};
+
 export default {
   async fetch(request, env, ctx) {
-    const corsHeaders = {
-      "Access-Control-Allow-Origin": PRODUCTION_ORIGIN,
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      "Access-Control-Allow-Credentials": "true",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
-    };
-
-    // Handle CORS preflight (not counted against the rate limit)
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
+    try {
+      return await handleRequest(request, env, ctx);
+    } catch (e) {
+      if (!(e instanceof SessionUnavailable)) throw e;
+      return new Response(JSON.stringify({ error: "Could not check your login. Try again." }), {
+        status: 503,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS }
+      });
     }
+  }
+};
 
-    const ip = networkKey(getClientIp(request));
-    if (isRateLimited(ip)) {
-      return new Response(
-        JSON.stringify({ error: "Too many requests. Please slow down." }),
-        {
-          status: 429,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        }
-      );
+async function handleRequest(request, env, ctx) {
+  const corsHeaders = CORS_HEADERS;
+
+  // Handle CORS preflight (not counted against the rate limit)
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  const ip = networkKey(getClientIp(request));
+  if (isRateLimited(ip)) {
+    return new Response(
+      JSON.stringify({ error: "Too many requests. Please slow down." }),
+      {
+        status: 429,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      }
+    );
+  }
+
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+
+  // ---------------------------------------------------------------------
+  // 1️⃣ Health‑check endpoint – useful for CI/CD and monitoring
+  // ---------------------------------------------------------------------
+  if (request.method === "GET" && pathname === "/api/health") {
+    return new Response(JSON.stringify({ status: "ok", timestamp: Date.now() }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // 1.5️⃣ Auth status endpoint – public; returns logged-in user email if
+  // Moosify session exists, otherwise not-authenticated.
+  // ---------------------------------------------------------------------
+  if (request.method === "GET" && pathname === "/api/auth-status") {
+    const user = await getAuthenticatedUser(request, env);
+    // Renew a session that is more than a day old, so regular visitors stay signed in
+    let renewed = null;
+    if (user && typeof user.iat === "number" && Date.now() / 1000 - user.iat > SESSION_RENEW_AFTER_SECONDS) {
+      renewed = await makeSessionToken(user, env.SESSION_SECRET);
     }
+    return new Response(
+      JSON.stringify({
+        authenticated: !!user,
+        user: user ? { email: user.email, name: user.name } : null,
+        persistence: !!env.DB,
+        ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
+      }),
+      { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    );
+  }
 
-    const url = new URL(request.url);
-    const pathname = url.pathname;
-
-    // ---------------------------------------------------------------------
-    // 1️⃣ Health‑check endpoint – useful for CI/CD and monitoring
-    // ---------------------------------------------------------------------
-    if (request.method === "GET" && pathname === "/api/health") {
-      return new Response(JSON.stringify({ status: "ok", timestamp: Date.now() }), {
-        status: 200,
+  // ---------------------------------------------------------------------
+  // 2️⃣ Login endpoint – accepts Google ID token, issues Moosify session
+  // ---------------------------------------------------------------------
+  if (request.method === "POST" && pathname === "/api/login") {
+    if (!env.GOOGLE_CLIENT_ID || !env.SESSION_SECRET) {
+      return new Response(JSON.stringify({ error: "Login is not configured on this server" }), {
+        status: 503,
         headers: { "Content-Type": "application/json", ...corsHeaders }
       });
     }
-
-    // ---------------------------------------------------------------------
-    // 1.5️⃣ Auth status endpoint – public; returns logged-in user email if
-    // Moosify session exists, otherwise not-authenticated.
-    // ---------------------------------------------------------------------
-    if (request.method === "GET" && pathname === "/api/auth-status") {
-      const user = await getAuthenticatedUser(request, env);
-      // Renew a session that is more than a day old, so regular visitors stay signed in
-      let renewed = null;
-      if (user && typeof user.iat === "number" && Date.now() / 1000 - user.iat > SESSION_RENEW_AFTER_SECONDS) {
-        renewed = await makeSessionToken(user, env.SESSION_SECRET);
-      }
-      return new Response(
-        JSON.stringify({
-          authenticated: !!user,
-          user: user ? { email: user.email, name: user.name } : null,
-          persistence: !!env.DB,
-          ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
-        }),
-        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
-    }
-
-    // ---------------------------------------------------------------------
-    // 2️⃣ Login endpoint – accepts Google ID token, issues Moosify session
-    // ---------------------------------------------------------------------
-    if (request.method === "POST" && pathname === "/api/login") {
-      if (!env.GOOGLE_CLIENT_ID || !env.SESSION_SECRET) {
-        return new Response(JSON.stringify({ error: "Login is not configured on this server" }), {
-          status: 503,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-      let payload;
-      try {
-        payload = await readValidatedBody(request);
-        if (!payload || typeof payload.credential !== "string") {
-          throw new Error("Google ID token (credential) is required");
-        }
-      } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-
-      const user = await validateGoogleIdToken(payload.credential, env.GOOGLE_CLIENT_ID);
-      if (!user) {
-        return new Response(JSON.stringify({ error: "Invalid Google ID token" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-
-      if (env.DB && user.sub) {
-        try {
-          user.sk = await upsertUser(env, user);
-        } catch (e) {
-          // Login should still work if the database is briefly unavailable
-          console.error("Could not save user", e);
-        }
-      }
-
-      const sessionToken = await makeSessionToken(user, env.SESSION_SECRET);
-      return new Response(
-        JSON.stringify({
-          token: sessionToken,
-          user: { email: user.email, name: user.name, picture: user.picture },
-          persistence: !!env.DB,
-          expiresIn: SESSION_TTL_SECONDS
-        }),
-        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
-    }
-
-    // ---------------------------------------------------------------------
-    // Auth gate – Moosify session token required for protected routes.
-    // Chat (/api/moosy or the Worker root) is public unless
-    // CHAT_REQUIRES_LOGIN is "true".
-    // ---------------------------------------------------------------------
-    if (request.method === "POST" && pathname === "/api/logout") {
-      const user = await getAuthenticatedUser(request, env);
-      if (user?.sub && env.DB) {
-        try {
-          await endSessions(env, user.sub);
-        } catch (e) {
-          console.error("Could not end session", e);
-          return new Response(JSON.stringify({ error: "Could not log out everywhere. Try again." }), {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders }
-          });
-        }
-      }
-      return new Response(JSON.stringify({ loggedOut: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
-    }
-
-    const isChatRoute = pathname === "/api/moosy" || !pathname.startsWith("/api/");
-    if (!isChatRoute || String(env.CHAT_REQUIRES_LOGIN || "").trim().toLowerCase() === "true") {
-      const authResult = await requireAuth(request, env, corsHeaders);
-      if (authResult) {
-        return authResult;
-      }
-    }
-
-    // ---------------------------------------------------------------------
-    // Account data – saved chat, cart and demo orders (logged-in users only)
-    // ---------------------------------------------------------------------
-    if (pathname === "/api/me" || pathname.startsWith("/api/me/") || pathname === "/api/orders") {
-      const user = await getAuthenticatedUser(request, env);
-      try {
-        const result = await handleAccountRoute({ request, env, pathname, user, readBody: readValidatedBody });
-        if (result) {
-          return new Response(JSON.stringify(result.body), {
-            status: result.status,
-            headers: { "Content-Type": "application/json", ...corsHeaders }
-          });
-        }
-      } catch (e) {
-        console.error("Account route failed", e);
-        return new Response(JSON.stringify({ error: "Could not reach saved data. Try again." }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-    }
-
-    // ---------------------------------------------------------------------
-    // Chat endpoint
-    // ---------------------------------------------------------------------
-    if (!isChatRoute) {
-      return new Response(JSON.stringify({ error: "Not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
-    }
-
-    if (request.method !== "POST") {
-      return new Response(JSON.stringify({ error: "Method not allowed" }), {
-        status: 405,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
-    }
-
     let payload;
     try {
       payload = await readValidatedBody(request);
-      validateChatPayload(payload);
+      if (!payload || typeof payload.credential !== "string") {
+        throw new Error("Google ID token (credential) is required");
+      }
     } catch (e) {
       return new Response(JSON.stringify({ error: e.message }), {
         status: 400,
@@ -546,128 +455,238 @@ export default {
       });
     }
 
-    // Maintenance mode – CHAT_STATUS=down on the Worker, or the client says so
-    if (env.CHAT_STATUS === "down" || payload.chatStatus === "down") {
-      return new Response(JSON.stringify({ reply: "Our help desk chat is currently offline for testing. Check back soon!" }), {
-        status: 200,
+    const user = await validateGoogleIdToken(payload.credential, env.GOOGLE_CLIENT_ID);
+    if (!user) {
+      return new Response(JSON.stringify({ error: "Invalid Google ID token" }), {
+        status: 401,
         headers: { "Content-Type": "application/json", ...corsHeaders }
       });
     }
 
-
-    if (!(await chatAllowed(env, ip))) {
-      return new Response(JSON.stringify({ error: "Moosy needs a break. Try again later." }), {
-        status: 429,
-        headers: { "Content-Type": "application/json", ...corsHeaders }
-      });
-    }
-
-    const userMessage = payload.message || "";
-    const messages = [{ role: "system", content: MOOSY_SYSTEM_PROMPT }];
-    const earlier = Array.isArray(payload.history) ? transcriptFromHistory(
-      payload.history.map((entry) => ({ role: entry.role, content: entry.content.slice(0, MAX_FORWARDED_ENTRY_LENGTH) })),
-      MAX_FORWARDED_HISTORY
-    ) : null;
-    if (earlier) messages.push({ role: "user", content: earlier });
-    messages.push({ role: "user", content: userMessage });
-
-    const providers = [
-      {
-        name: "Cerebras",
-        url: "https://api.cerebras.ai/v1/chat/completions",
-        model: "qwen-3.8-27b",
-        key: env.CEREBRAS_API_KEY
-      },
-      {
-        name: "Groq",
-        url: "https://api.groq.com/openai/v1/chat/completions",
-        model: "llama-3.1-8b-instant",
-        key: env.GROQ_API_KEY
-      },
-    ];
-    const providerAttempts = [];
-
-    if (env.AI?.run) {
+    if (env.DB && user.sub) {
       try {
-        const data = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-          messages,
-          max_tokens: MAX_REPLY_TOKENS,
-          temperature: 0.7
-        });
-        const reply = data?.response
-          || data?.choices?.[0]?.message?.content
-          || data?.result?.response
-          || "";
-        if (reply) {
-          return new Response(JSON.stringify({ reply: reply.trim(), provider: "Cloudflare Workers AI" }), {
-            status: 200,
-            headers: { "Content-Type": "application/json", ...corsHeaders }
-          });
-        }
-        providerAttempts.push("Workers AI:empty-reply");
+        user.sk = await upsertUser(env, user);
       } catch (e) {
-        providerAttempts.push("Workers AI:error");
+        // Login should still work if the database is briefly unavailable
+        console.error("Could not save user", e);
       }
-    } else {
-      providerAttempts.push("Workers AI:missing-binding");
     }
 
-    for (const p of providers) {
-      if (!p.key) {
-        providerAttempts.push(`${p.name}:missing-key`);
-        continue;
-      }
+    const sessionToken = await makeSessionToken(user, env.SESSION_SECRET);
+    return new Response(
+      JSON.stringify({
+        token: sessionToken,
+        user: { email: user.email, name: user.name, picture: user.picture },
+        persistence: !!env.DB,
+        expiresIn: SESSION_TTL_SECONDS
+      }),
+      { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Auth gate – Moosify session token required for protected routes.
+  // Chat (/api/moosy or the Worker root) is public unless
+  // CHAT_REQUIRES_LOGIN is "true".
+  // ---------------------------------------------------------------------
+  if (request.method === "POST" && pathname === "/api/logout") {
+    const user = await getAuthenticatedUser(request, env);
+    if (user?.sub && env.DB) {
       try {
-        const body = {
-          model: p.model,
-          messages,
-          temperature: 0.7,
-          max_tokens: MAX_REPLY_TOKENS
-        };
-
-        const resp = await fetch(p.url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${p.key}`
-          },
-          body: JSON.stringify(body)
-        });
-
-        if (resp.status === 429) {
-          providerAttempts.push(`${p.name}:429`);
-          continue;
-        }
-        if (!resp.ok) {
-          providerAttempts.push(`${p.name}:${resp.status}`);
-          continue;
-        }
-
-        const data = await resp.json();
-        let reply = "";
-        if (data.choices && data.choices[0]) {
-          reply = data.choices[0].message?.content ?? data.choices[0].message ?? data.output_text ?? "";
-        } else if (data.output) {
-          reply = data.output;
-        }
-        if (reply) {
-          return new Response(JSON.stringify({ reply: reply.trim() }), {
-            status: 200,
-            headers: { "Content-Type": "application/json", ...corsHeaders }
-          });
-        }
-        providerAttempts.push(`${p.name}:empty-reply`);
+        await endSessions(env, user.sub);
       } catch (e) {
-        providerAttempts.push(`${p.name}:network-error`);
-        continue;
+        console.error("Could not end session", e);
+        return new Response(JSON.stringify({ error: "Could not log out everywhere. Try again." }), {
+          status: 500,
+          headers: { "Content-Type": "application/json", ...corsHeaders }
+        });
       }
     }
-
-    const fallbackReply = "I’m here to help you with phones, donuts, rockets, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
-    console.error("No AI answered", providerAttempts.join(", ")); // for the logs, not the visitor
-    return new Response(JSON.stringify({ reply: fallbackReply, fallback: true }), {
+    return new Response(JSON.stringify({ loggedOut: true }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }
     });
   }
-};
+
+  const isChatRoute = pathname === "/api/moosy" || !pathname.startsWith("/api/");
+  if (!isChatRoute || String(env.CHAT_REQUIRES_LOGIN || "").trim().toLowerCase() === "true") {
+    const authResult = await requireAuth(request, env, corsHeaders);
+    if (authResult) {
+      return authResult;
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Account data – saved chat, cart and demo orders (logged-in users only)
+  // ---------------------------------------------------------------------
+  if (pathname === "/api/me" || pathname.startsWith("/api/me/") || pathname === "/api/orders") {
+    const user = await getAuthenticatedUser(request, env);
+    try {
+      const result = await handleAccountRoute({ request, env, pathname, user, readBody: readValidatedBody });
+      if (result) {
+        return new Response(JSON.stringify(result.body), {
+          status: result.status,
+          headers: { "Content-Type": "application/json", ...corsHeaders }
+        });
+      }
+    } catch (e) {
+      console.error("Account route failed", e);
+      return new Response(JSON.stringify({ error: "Could not reach saved data. Try again." }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Chat endpoint
+  // ---------------------------------------------------------------------
+  if (!isChatRoute) {
+    return new Response(JSON.stringify({ error: "Not found" }), {
+      status: 404,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  let payload;
+  try {
+    payload = await readValidatedBody(request);
+    validateChatPayload(payload);
+  } catch (e) {
+    return new Response(JSON.stringify({ error: e.message }), {
+      status: 400,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  // Maintenance mode – CHAT_STATUS=down on the Worker, or the client says so
+  if (env.CHAT_STATUS === "down" || payload.chatStatus === "down") {
+    return new Response(JSON.stringify({ reply: "Our help desk chat is currently offline for testing. Check back soon!" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+
+  if (!(await chatAllowed(env, ip))) {
+    return new Response(JSON.stringify({ error: "Moosy needs a break. Try again later." }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  const userMessage = payload.message || "";
+  const messages = [{ role: "system", content: MOOSY_SYSTEM_PROMPT }];
+  const earlier = Array.isArray(payload.history) ? transcriptFromHistory(
+    payload.history.map((entry) => ({ role: entry.role, content: entry.content.slice(0, MAX_FORWARDED_ENTRY_LENGTH) })),
+    MAX_FORWARDED_HISTORY
+  ) : null;
+  if (earlier) messages.push({ role: "user", content: earlier });
+  messages.push({ role: "user", content: userMessage });
+
+  const providers = [
+    {
+      name: "Cerebras",
+      url: "https://api.cerebras.ai/v1/chat/completions",
+      model: "qwen-3.8-27b",
+      key: env.CEREBRAS_API_KEY
+    },
+    {
+      name: "Groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      model: "llama-3.1-8b-instant",
+      key: env.GROQ_API_KEY
+    },
+  ];
+  const providerAttempts = [];
+
+  if (env.AI?.run) {
+    try {
+      const data = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+        messages,
+        max_tokens: MAX_REPLY_TOKENS,
+        temperature: 0.7
+      });
+      const reply = data?.response
+        || data?.choices?.[0]?.message?.content
+        || data?.result?.response
+        || "";
+      if (reply) {
+        return new Response(JSON.stringify({ reply: reply.trim(), provider: "Cloudflare Workers AI" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json", ...corsHeaders }
+        });
+      }
+      providerAttempts.push("Workers AI:empty-reply");
+    } catch (e) {
+      providerAttempts.push("Workers AI:error");
+    }
+  } else {
+    providerAttempts.push("Workers AI:missing-binding");
+  }
+
+  for (const p of providers) {
+    if (!p.key) {
+      providerAttempts.push(`${p.name}:missing-key`);
+      continue;
+    }
+    try {
+      const body = {
+        model: p.model,
+        messages,
+        temperature: 0.7,
+        max_tokens: MAX_REPLY_TOKENS
+      };
+
+      const resp = await fetch(p.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${p.key}`
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (resp.status === 429) {
+        providerAttempts.push(`${p.name}:429`);
+        continue;
+      }
+      if (!resp.ok) {
+        providerAttempts.push(`${p.name}:${resp.status}`);
+        continue;
+      }
+
+      const data = await resp.json();
+      let reply = "";
+      if (data.choices && data.choices[0]) {
+        reply = data.choices[0].message?.content ?? data.choices[0].message ?? data.output_text ?? "";
+      } else if (data.output) {
+        reply = data.output;
+      }
+      if (reply) {
+        return new Response(JSON.stringify({ reply: reply.trim() }), {
+          status: 200,
+          headers: { "Content-Type": "application/json", ...corsHeaders }
+        });
+      }
+      providerAttempts.push(`${p.name}:empty-reply`);
+    } catch (e) {
+      providerAttempts.push(`${p.name}:network-error`);
+      continue;
+    }
+  }
+
+  const fallbackReply = "I’m here to help you with phones, donuts, rockets, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
+  console.error("No AI answered", providerAttempts.join(", ")); // for the logs, not the visitor
+  return new Response(JSON.stringify({ reply: fallbackReply, fallback: true }), {
+    status: 200,
+    headers: { "Content-Type": "application/json", ...corsHeaders }
+  });
+}
