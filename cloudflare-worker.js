@@ -4,6 +4,7 @@
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
 import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
 import { networkKey, chatAllowed } from "./limits.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, handleAdminRoute } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -296,7 +297,7 @@ async function makeSessionToken(user, secret) {
 // The token may be fine, but whether it was logged out cannot be checked right now.
 class SessionUnavailable extends Error {}
 
-async function getAuthenticatedUser(request, env) {
+async function getAuthenticatedUser(request, env, { allowBanned = false } = {}) {
   // Moosify session token in Authorization: Bearer header
   const secret = env?.SESSION_SECRET;
   if (!secret) return null;
@@ -325,6 +326,7 @@ async function getAuthenticatedUser(request, env) {
         // Logged out, or account deleted: the token is no longer good
         const account = await findSession(env, payload.sub);
         if (!account || account.session_key !== (payload.sk || "")) return null;
+        if (!allowBanned && (await isBanned(env, payload.email))) return null;
       } catch (e) {
         console.error("Could not check session", e);
         throw new SessionUnavailable(); // never accept a login that might have been logged out
@@ -425,6 +427,7 @@ async function handleRequest(request, env, ctx) {
       JSON.stringify({
         authenticated: !!user,
         user: user ? { email: user.email, name: user.name } : null,
+        ...(isOwner(env, user) ? { owner: true } : {}),
         persistence: !!env.DB,
         ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
       }),
@@ -463,6 +466,17 @@ async function handleRequest(request, env, ctx) {
       });
     }
 
+    try {
+      if (await isBanned(env, user.email)) {
+        return new Response(JSON.stringify({ error: "This account is banned" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json", ...corsHeaders }
+        });
+      }
+    } catch (e) {
+      console.error("Could not check bans", e); // every later request checks again
+    }
+
     if (env.DB && user.sub) {
       try {
         user.sk = await upsertUser(env, user);
@@ -482,6 +496,40 @@ async function handleRequest(request, env, ctx) {
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
+  }
+
+  // Lucky moose: public, one roll per browser (the page remembers the answer)
+  if (request.method === "POST" && pathname === "/api/lucky") {
+    let result = null;
+    if (env.DB) {
+      try {
+        result = await luckyRoll(env, ip);
+      } catch (e) {
+        console.error("Lucky roll failed", e);
+      }
+    }
+    return new Response(JSON.stringify(result || { error: "No roll right now" }), {
+      status: result ? 200 : 503,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  // Owner dashboard
+  if (pathname.startsWith("/api/admin/")) {
+    const user = await getAuthenticatedUser(request, env);
+    let result = { status: 403, body: { error: "Owner only" } };
+    if (env.DB && isOwner(env, user)) {
+      try {
+        result = await handleAdminRoute({ request, env, pathname, readBody: readValidatedBody });
+      } catch (e) {
+        console.error("Admin route failed", e);
+        result = { status: 500, body: { error: "That did not work. Try again." } };
+      }
+    }
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -574,6 +622,22 @@ async function handleRequest(request, env, ctx) {
     });
   }
 
+
+  if (await aiIsOff(env)) {
+    return new Response(JSON.stringify({ reply: "Moosy is switched off right now. Check back soon!" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  // A banned account cannot chat while signed in
+  const chatter = await getAuthenticatedUser(request, env, { allowBanned: true });
+  if (chatter && (await isBanned(env, chatter.email))) {
+    return new Response(JSON.stringify({ error: "This account is banned" }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
 
   if (!(await chatAllowed(env, ip))) {
     return new Response(JSON.stringify({ error: "Moosy needs a break. Try again later." }), {

@@ -33,6 +33,7 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           CHAT_REQUIRES_LOGIN: ${{ secrets.CHAT_REQUIRES_LOGIN }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: |
           if [ -n "$CEREBRAS_API_KEY" ]; then
             printf '%s' "$CEREBRAS_API_KEY" | npx wrangler secret put CEREBRAS_API_KEY
@@ -48,6 +49,9 @@ jobs:
           fi
           if [ -n "$CHAT_REQUIRES_LOGIN" ]; then
             printf '%s' "$CHAT_REQUIRES_LOGIN" | npx wrangler secret put CHAT_REQUIRES_LOGIN
+          fi
+          if [ -n "$ADMIN_EMAILS" ]; then
+            printf '%s' "$ADMIN_EMAILS" | npx wrangler secret put ADMIN_EMAILS
           fi
           printf '%s' "${CHAT_STATUS:-up}" | npx wrangler secret put CHAT_STATUS
 

@@ -690,6 +690,7 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
 
     accountSync = authenticated && data.persistence === true;
     setNavAuthState(authenticated, email);
+    showOwnerMoose(data.owner === true);
     if (accountSync) {
       try {
         await loadAccountData({ mergeGuest });
@@ -702,6 +703,20 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     accountSync = false;
     setNavAuthState(false, "");
   }
+}
+
+// Only the owner gets this: a golden moose at the bottom that opens the dashboard.
+// The server decides who that is, and checks again on every dashboard request.
+function showOwnerMoose(show) {
+  let moose = document.querySelector(".owner-moose");
+  if (!show) return moose?.remove();
+  if (moose) return;
+  moose = document.createElement("a");
+  moose.className = "owner-moose";
+  moose.href = "/owner/";
+  moose.setAttribute("aria-label", "Owner dashboard");
+  moose.innerHTML = '<img src="/moosy-ceo-cutout.png" alt="">';
+  document.querySelector(".footer").append(moose);
 }
 
 function setNavAuthState(authenticated, email) {
@@ -776,6 +791,7 @@ function signOutLocally() {
   renderOrderHistory([]);
   window.google?.accounts?.id?.disableAutoSelect();
   setNavAuthState(false, "");
+  showOwnerMoose(false);
   showHome();
 }
 
@@ -1210,19 +1226,22 @@ updateNavAuthUI();
 refreshIcons();
 
 // Lucky moose: 1 visitor in 10 wins a real sticker, handed out at school against a screenshot.
-// Each browser rolls once. The code and date help spot the same screenshot shown twice.
-(function () {
+// The server rolls and keeps the winning codes, so the owner can check them. Each browser asks once.
+(async function () {
   const KEY = "moosify-lucky-moose";
   let saved;
   try {
     saved = JSON.parse(localStorage.getItem(KEY));
     if (!saved) {
-      const code = Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, "7");
-      saved = Math.random() < 0.1 ? { won: true, code, date: new Date().toLocaleDateString() } : { won: false };
+      localStorage.setItem(KEY, "null"); // no storage means no roll, or every refresh would roll again
+      const response = await fetch(`${apiBase()}/api/lucky`, { method: "POST" });
+      if (!response.ok) return; // try again next visit
+      const { won, code } = await response.json();
+      saved = won ? { won, code, date: new Date().toLocaleDateString() } : { won: false };
       localStorage.setItem(KEY, JSON.stringify(saved));
     }
   } catch {
-    return; // no storage means no way to remember the roll, so nobody wins on refresh
+    return;
   }
   if (!saved.won) return;
 

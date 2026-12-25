@@ -26,7 +26,7 @@ async function allowed(binding, key) {
 }
 
 // Adds one to today's count, unless it is already at the cap.
-async function take(env, day, who, cap) {
+export async function take(env, day, who, cap) {
   const result = await env.DB.prepare(
     `INSERT INTO chat_usage (day, who, used) VALUES (?, ?, 1)
      ON CONFLICT(day, who) DO UPDATE SET used = used + 1 WHERE used < ${cap}`

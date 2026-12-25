@@ -1638,3 +1638,7 @@ main {
 .lucky button, .lucky-tab { min-height: 40px; padding: 6px 18px; font-weight: 800; background: var(--panel); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 12px 5px 12px 5px; cursor: pointer; }
 .lucky-tab { position: fixed; right: 16px; bottom: 72px; z-index: 95; box-shadow: var(--shadow-sm); }
+
+/* the owner's golden moose */
+.owner-moose { display: block; width: 84px; margin: 12px auto 0; }
+.owner-moose img { display: block; width: 100%; filter: sepia(1) saturate(5) hue-rotate(-8deg) brightness(1.15) drop-shadow(0 0 10px #f0b429); }

@@ -32,7 +32,7 @@ jobs:
           mkdir _site
           cp -r index.html 404.html google0dc127fce4c14c1e.html CNAME .nojekyll \
             art.png download.png moosy-ceo-cutout.png \
-            assets Ophones products shop features login chat cart checkout mobile-lab _site/
+            assets Ophones products shop features login chat cart checkout mobile-lab owner _site/
           # Seasonal theme folders (any folder with a theme.css, e.g. winter/)
           for d in */; do [ -f "$d/theme.css" ] && cp -r "$d" _site/; done
 

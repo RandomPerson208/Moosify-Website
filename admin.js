@@ -1,0 +1,92 @@
+// The owner's controls: lucky moose codes, bans and the AI off switch.
+// Who the owner is comes from the Worker secret ADMIN_EMAILS (comma separated).
+import { scramble, seal, open } from "./vault.js";
+import { take } from "./limits.js";
+
+export const LUCKY_ROLLS_PER_DAY = 40; // per network; a whole school can share one
+export const LUCKY_WINS_PER_DAY = 5;
+
+const clean = (email) => String(email || "").trim().toLowerCase();
+const banId = (env, email) => scramble(env, `ban:${clean(email)}`);
+
+export const isOwner = (env, user) =>
+  !!user?.email && String(env.ADMIN_EMAILS || "").split(",").map(clean).includes(clean(user.email));
+
+export async function isBanned(env, email) {
+  if (!env.DB || !email || isOwner(env, { email })) return false;
+  return !!(await env.DB.prepare("SELECT 1 FROM bans WHERE id = ?").bind(await banId(env, email)).first());
+}
+
+// The off switch fails safe: if it cannot be read, the AI stays off.
+export async function aiIsOff(env) {
+  if (!env.DB) return false;
+  try {
+    return !!(await env.DB.prepare("SELECT 1 FROM settings WHERE name = 'ai_off'").first());
+  } catch (e) {
+    console.error("Could not read the AI switch", e);
+    return true;
+  }
+}
+
+// The server rolls and remembers winners, so only codes listed here are real.
+export async function luckyRoll(env, network) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${day}:${network}`));
+  const who = Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (!(await take(env, day, `roll:${who}`, LUCKY_ROLLS_PER_DAY))) return null;
+  if (Math.random() >= 0.1 || !(await take(env, day, `win:${who}`, LUCKY_WINS_PER_DAY))) return { won: false };
+  const code = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+  await env.DB.prepare("INSERT INTO lucky_codes (code, created_at) VALUES (?, ?)").bind(code, Date.now()).run();
+  return { won: true, code };
+}
+
+async function state(env) {
+  const all = async (sql) => (await env.DB.prepare(sql).all()).results;
+  const bans = [];
+  for (const row of await all("SELECT id, email FROM bans")) {
+    bans.push({ id: row.id, email: (await open(env, "ban", row.email)) || "(unreadable)" });
+  }
+  return {
+    aiOff: await aiIsOff(env),
+    codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
+    bans
+  };
+}
+
+// Returns { status, body }. The caller has already checked that the user is the owner.
+export async function handleAdminRoute({ request, env, pathname, readBody }) {
+  const done = async () => ({ status: 200, body: await state(env) });
+  const fail = (status, error) => ({ status, body: { error } });
+  if (request.method === "GET" && pathname === "/api/admin/state") return done();
+  if (request.method !== "POST") return fail(404, "Not found");
+  let body;
+  try {
+    body = (await readBody(request)) || {};
+  } catch (e) {
+    return fail(400, e.message);
+  }
+
+  if (pathname === "/api/admin/ai" && typeof body.off === "boolean") {
+    await env.DB.prepare(
+      body.off ? "INSERT OR REPLACE INTO settings (name, value) VALUES ('ai_off', '1')" : "DELETE FROM settings WHERE name = 'ai_off'"
+    ).run();
+    return done();
+  }
+  if (pathname === "/api/admin/claim" && typeof body.code === "string" && typeof body.claimed === "boolean") {
+    await env.DB.prepare("UPDATE lucky_codes SET claimed = ? WHERE code = ?").bind(body.claimed ? 1 : 0, body.code).run();
+    return done();
+  }
+  if (pathname === "/api/admin/ban") {
+    const email = clean(body.email);
+    if (!/^[^@ ]+@[^@ ]+$/.test(email) || email.length > 200) return fail(400, "Type a whole email address");
+    if (isOwner(env, { email })) return fail(400, "You cannot ban yourself");
+    await env.DB.prepare("INSERT OR REPLACE INTO bans (id, email) VALUES (?, ?)")
+      .bind(await banId(env, email), await seal(env, "ban", email)).run();
+    return done();
+  }
+  if (pathname === "/api/admin/unban" && typeof body.id === "string") {
+    await env.DB.prepare("DELETE FROM bans WHERE id = ?").bind(body.id).run();
+    return done();
+  }
+  return fail(404, "Not found");
+}

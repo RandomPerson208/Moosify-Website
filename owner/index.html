@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Owner | Moosify</title>
+  <link rel="stylesheet" href="/assets/moosify.css">
+  <style>
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+    section { background: var(--panel); border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 16px; margin-top: 20px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: var(--seam); overflow-wrap: anywhere; }
+    button, input { font: inherit; min-height: 40px; padding: 6px 14px; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 10px; }
+    button { font-weight: 800; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+    input { width: 100%; margin-bottom: 8px; }
+    .used { opacity: .55; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="/">Back to Moosify</a></p>
+    <h1>Owner dashboard</h1>
+    <p data-note role="status">Loading...</p>
+    <div data-panel hidden>
+      <section>
+        <h2>Moosy's AI</h2>
+        <p data-ai></p>
+        <button type="button" data-ai-button></button>
+      </section>
+      <section>
+        <h2>Lucky moose codes</h2>
+        <input data-search placeholder="Type a code from a screenshot" autocomplete="off">
+        <ul data-codes></ul>
+      </section>
+      <section>
+        <h2>Bans</h2>
+        <form data-ban>
+          <input type="email" required placeholder="Email to ban">
+          <button>Ban</button>
+        </form>
+        <ul data-bans></ul>
+      </section>
+    </div>
+  </main>
+  <script>
+    window.MOOSIFY_CONFIG = { apiUrl: "__API_URL_PLACEHOLDER__" };
+  </script>
+  <script src="/owner/owner.js"></script>
+</body>
+</html>
