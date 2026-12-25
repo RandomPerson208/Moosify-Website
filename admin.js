@@ -72,9 +72,10 @@ export async function handleAdminRoute({ request, env, pathname, readBody }) {
     ).run();
     return done();
   }
-  if (pathname === "/api/admin/claim" && typeof body.code === "string" && typeof body.claimed === "boolean") {
-    await env.DB.prepare("UPDATE lucky_codes SET claimed = ? WHERE code = ?").bind(body.claimed ? 1 : 0, body.code).run();
-    return done();
+  // One way only: a used code can never become valid again
+  if (pathname === "/api/admin/claim" && typeof body.code === "string") {
+    const result = await env.DB.prepare("UPDATE lucky_codes SET claimed = 1 WHERE code = ? AND claimed = 0").bind(body.code).run();
+    return result.meta.changes > 0 ? done() : fail(409, "That code is not valid or was already redeemed");
   }
   if (pathname === "/api/admin/ban") {
     const email = clean(body.email);

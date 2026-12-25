@@ -77,7 +77,10 @@ describe("Owner controls", () => {
     assert.strictEqual(wins, LUCKY_WINS_PER_DAY);
     const { codes } = await call("/api/admin/state", { auth: boss });
     assert.strictEqual(codes.length, LUCKY_WINS_PER_DAY);
-    const after = await call("/api/admin/claim", { auth: boss, body: { code: codes[0].code, claimed: true } });
+    const after = await call("/api/admin/claim", { auth: boss, body: { code: codes[0].code } });
     assert.strictEqual(after.codes.filter((c) => c.claimed).length, 1);
+    for (const code of [codes[0].code, "FAKE1234"]) {
+      assert.strictEqual((await call("/api/admin/claim", { auth: boss, body: { code } })).status, 409);
+    }
   });
 });

@@ -32,16 +32,20 @@
     }
   }
 
-  function row(text, label, action, used) {
+  function row(text, label, action) {
     const item = document.createElement("li");
     const span = document.createElement("span");
     const button = document.createElement("button");
     span.textContent = text;
-    button.type = "button";
-    button.textContent = label;
-    button.addEventListener("click", action);
-    if (used) span.className = "used";
-    item.append(span, button);
+    item.append(span);
+    if (label) {
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", action);
+      item.append(button);
+    } else {
+      span.className = "used";
+    }
     return item;
   }
 
@@ -56,11 +60,19 @@
     $("[data-ai-button]").textContent = state.aiOff ? "Turn AI on" : "Shut down AI";
 
     const wanted = $("[data-search]").value.trim().toUpperCase();
-    const codes = state.codes.filter((c) => c.code.includes(wanted)).map((c) =>
-      row(`${c.code} \u00b7 ${new Date(c.created_at).toLocaleDateString()}${c.claimed ? " \u00b7 sticker given" : ""}`,
-        c.claimed ? "Undo" : "Give sticker",
-        () => call("claim", { code: c.code, claimed: !c.claimed }), c.claimed));
-    $("[data-codes]").replaceChildren(...(codes.length ? codes : [empty(wanted ? "Not a real code." : "No winners yet.")]));
+    const match = state.codes.find((c) => c.code === wanted);
+    $("[data-result]").textContent = !wanted ? "" : !match ? "Not a real code." : match.claimed ? "Already redeemed." : "Valid.";
+
+    const list = (used) => state.codes.filter((c) => !!c.claimed === used && c.code.includes(wanted)).map((c) => {
+      const text = `${c.code} \u00b7 won ${new Date(c.created_at).toLocaleDateString()}`;
+      if (used) return row(text);
+      return row(text, "Redeem", () => {
+        if (confirm(`Redeem code ${c.code}? This cannot be undone.`)) call("claim", { code: c.code });
+      });
+    });
+    const open = list(false), done = list(true);
+    $("[data-codes]").replaceChildren(...(open.length ? open : [empty("None.")]));
+    $("[data-used]").replaceChildren(...(done.length ? done : [empty("None.")]));
 
     const bans = state.bans.map((b) => row(b.email, "Unban", () => call("unban", { id: b.id })));
     $("[data-bans]").replaceChildren(...(bans.length ? bans : [empty("Nobody is banned.")]));
