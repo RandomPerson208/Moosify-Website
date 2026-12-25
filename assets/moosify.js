@@ -1208,3 +1208,39 @@ renderSavedChat();
 showPath(window.location.pathname);
 updateNavAuthUI();
 refreshIcons();
+
+// Lucky moose: 1 visitor in 10 wins a real sticker, handed out at school against a screenshot.
+// Each browser rolls once. The code and date help spot the same screenshot shown twice.
+(function () {
+  const KEY = "moosify-lucky-moose";
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY));
+    if (!saved) {
+      const code = Math.random().toString(36).slice(2, 7).toUpperCase().padEnd(5, "7");
+      saved = Math.random() < 0.1 ? { won: true, code, date: new Date().toLocaleDateString() } : { won: false };
+      localStorage.setItem(KEY, JSON.stringify(saved));
+    }
+  } catch {
+    return; // no storage means no way to remember the roll, so nobody wins on refresh
+  }
+  if (!saved.won) return;
+
+  const box = document.createElement("dialog");
+  box.className = "lucky";
+  box.innerHTML = `<img src="/moosy-ceo-cutout.png" alt="Moosy">
+    <h2>You found a lucky moose!</h2>
+    <p>Screenshot this and show it at school to get your sticker.</p>
+    <p class="lucky-code"></p>
+    <form method="dialog"><button>Close</button></form>`;
+  box.querySelector(".lucky-code").textContent = `${saved.code} · ${saved.date}`;
+  const reopen = document.createElement("button");
+  reopen.className = "lucky-tab";
+  reopen.textContent = "My sticker";
+  reopen.addEventListener("click", () => box.showModal());
+  document.body.append(box, reopen);
+  if (!saved.seen) {
+    box.showModal();
+    localStorage.setItem(KEY, JSON.stringify({ ...saved, seen: true }));
+  }
+})();
