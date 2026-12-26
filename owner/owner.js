@@ -81,6 +81,9 @@
     $("[data-codes]").replaceChildren(...(open.length ? open : [empty("None.")]));
     $("[data-used]").replaceChildren(...(done.length ? done : [empty("None.")]));
 
+    $("[data-storm]").textContent = state.storm ? "Snowing hard." : "Calm.";
+    $("[data-storm-button]").textContent = state.storm ? "Stop the storm" : "Start a 10 minute storm";
+    document.querySelectorAll("[data-mood]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mood === state.mood)));
     $("[data-live]").textContent = state.announcement ? `Showing: ${state.announcement}` : "Nothing showing.";
     $("[data-clear]").hidden = !state.announcement;
     if (document.activeElement !== $("[data-odds] input")) $("[data-odds] input").value = state.odds;
@@ -91,6 +94,11 @@
   }
 
   $("[data-ai-button]").addEventListener("click", () => call("ai", { off: !state.aiOff }));
+  $("[data-storm-button]").addEventListener("click", () => call("storm", { on: !state.storm }));
+  document.querySelectorAll("[data-mood]").forEach((b) => {
+    b.className = "button";
+    b.addEventListener("click", () => call("mood", { mood: b.dataset.mood }));
+  });
   $("[data-search]").addEventListener("input", draw);
   $("[data-announce]").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -8,6 +8,13 @@ export const LUCKY_WINS_PER_DAY = 5;
 export const DEFAULT_ODDS = 10; // percent of visitors who win
 const MAX_ANNOUNCEMENT = 200;
 
+export const STORM_MINUTES = 10;
+const MOODS = {
+  jolly: "",
+  grumpy: "Today you are grumpy: grumble and sigh in a funny way, but stay kind, helpful and family-friendly.",
+  sleepy: "Today you are very sleepy: yawn, drift off mid-thought now and then and mention naps, but still answer the question."
+};
+
 const readSetting = async (env, name) =>
   (await env.DB.prepare("SELECT value FROM settings WHERE name = ?").bind(name).first())?.value;
 const writeSetting = (env, name, value) =>
@@ -27,6 +34,23 @@ export async function announcement(env) {
     return "";
   }
 }
+
+// Extras like these fall back to "off" if the database cannot be read.
+async function readExtra(env, name) {
+  if (!env.DB) return undefined;
+  try {
+    return await readSetting(env, name);
+  } catch (e) {
+    console.error(`Could not read ${name}`, e);
+    return undefined;
+  }
+}
+const readMood = async (env) => {
+  const mood = await readExtra(env, "mood");
+  return Object.hasOwn(MOODS, mood) ? mood : "jolly";
+};
+export const moodPrompt = async (env) => MOODS[await readMood(env)];
+export const isStorming = async (env) => Number(await readExtra(env, "storm_until")) > Date.now();
 
 const clean = (email) => String(email || "").trim().toLowerCase();
 const banId = (env, email) => scramble(env, `ban:${clean(email)}`);
@@ -74,6 +98,8 @@ async function state(env) {
     aiOff: await aiIsOff(env),
     announcement: await announcement(env),
     odds: await readOdds(env),
+    storm: await isStorming(env),
+    mood: await readMood(env),
     codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
     bans
   };
@@ -102,6 +128,15 @@ export async function handleAdminRoute({ request, env, pathname, readBody }) {
     const text = body.text.trim();
     if (text.length > MAX_ANNOUNCEMENT) return fail(400, `Keep it under ${MAX_ANNOUNCEMENT} characters`);
     await writeSetting(env, "announcement", text || null);
+    return done();
+  }
+  if (pathname === "/api/admin/storm" && typeof body.on === "boolean") {
+    await writeSetting(env, "storm_until", body.on ? String(Date.now() + STORM_MINUTES * 60_000) : null);
+    return done();
+  }
+  if (pathname === "/api/admin/mood") {
+    if (!Object.hasOwn(MOODS, body.mood)) return fail(400, "Pick a mood from the list");
+    await writeSetting(env, "mood", body.mood);
     return done();
   }
   if (pathname === "/api/admin/odds") {

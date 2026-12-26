@@ -1646,3 +1646,9 @@ main {
 /* the owner's announcement */
 .announce { position: relative; z-index: 51; margin: 0; padding: 12px 16px; text-align: center; font-weight: 800; overflow-wrap: anywhere;
   background: var(--orange-soft); border-bottom: 2px solid var(--ink); }
+
+/* the owner's snow storm */
+.storm { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.storm i { position: absolute; top: -16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #9db8d2; animation: storm-fall linear infinite; }
+@keyframes storm-fall { to { transform: translate(18vw, calc(100vh + 32px)); } }
+@media (prefers-reduced-motion: reduce) { .storm { display: none; } }

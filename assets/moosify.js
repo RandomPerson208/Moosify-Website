@@ -692,6 +692,7 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     setNavAuthState(authenticated, email);
     showOwnerMoose(data.owner === true);
     showAnnouncement(data.announcement);
+    showStorm(data.storm === true);
     if (accountSync) {
       try {
         await loadAccountData({ mergeGuest });
@@ -717,6 +718,24 @@ function showAnnouncement(text) {
     document.querySelector(".site-header").after(bar);
   }
   bar.textContent = text;
+}
+
+// A snow storm the owner can set off from the dashboard.
+function showStorm(on) {
+  let storm = document.querySelector(".storm");
+  if (!on) return storm?.remove();
+  if (storm) return;
+  storm = document.createElement("div");
+  storm.className = "storm";
+  storm.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 140; i++) {
+    const flake = document.createElement("i");
+    const size = 4 + Math.random() * 9;
+    const time = 2.5 + Math.random() * 4;
+    flake.style.cssText = `left:${Math.random() * 115 - 15}%;width:${size}px;height:${size}px;animation-duration:${time}s;animation-delay:${-Math.random() * time}s`;
+    storm.append(flake);
+  }
+  document.body.append(storm);
 }
 
 // Only the owner gets this: a golden moose at the bottom that opens the dashboard.

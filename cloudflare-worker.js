@@ -4,7 +4,7 @@
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
 import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
 import { networkKey, chatAllowed } from "./limits.js";
-import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute } from "./admin.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute, moodPrompt, isStorming } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -430,6 +430,7 @@ async function handleRequest(request, env, ctx) {
         ...(isOwner(env, user) ? { owner: true } : {}),
         persistence: !!env.DB,
         announcement: await announcement(env),
+        storm: await isStorming(env),
         ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
@@ -648,7 +649,8 @@ async function handleRequest(request, env, ctx) {
   }
 
   const userMessage = payload.message || "";
-  const messages = [{ role: "system", content: MOOSY_SYSTEM_PROMPT }];
+  const mood = await moodPrompt(env);
+  const messages = [{ role: "system", content: mood ? `${MOOSY_SYSTEM_PROMPT}\n\n${mood}` : MOOSY_SYSTEM_PROMPT }];
   const earlier = Array.isArray(payload.history) ? transcriptFromHistory(
     payload.history.map((entry) => ({ role: entry.role, content: entry.content.slice(0, MAX_FORWARDED_ENTRY_LENGTH) })),
     MAX_FORWARDED_HISTORY

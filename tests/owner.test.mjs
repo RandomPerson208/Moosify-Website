@@ -72,6 +72,26 @@ describe("Owner controls", () => {
     assert.strictEqual((await call("/api/auth-status")).announcement, "");
   });
 
+  it("start and stop a snow storm", async () => {
+    assert.strictEqual((await call("/api/admin/storm", { auth: kid, body: { on: true } })).status, 403);
+    await call("/api/admin/storm", { auth: boss, body: { on: true } });
+    assert.strictEqual((await call("/api/auth-status")).storm, true);
+    await call("/api/admin/storm", { auth: boss, body: { on: false } });
+    assert.strictEqual((await call("/api/auth-status")).storm, false);
+  });
+
+  it("set Moosy's mood in the system prompt", async () => {
+    let system;
+    env.AI.run = async (model, { messages }) => ((system = messages[0].content), { response: "ok" });
+    await call("/api/admin/mood", { auth: boss, body: { mood: "grumpy" } });
+    await chat();
+    assert.match(system, /grumpy/);
+    await call("/api/admin/mood", { auth: boss, body: { mood: "jolly" } });
+    await chat();
+    assert.doesNotMatch(system, /Today you are/);
+    assert.strictEqual((await call("/api/admin/mood", { auth: boss, body: { mood: "toString" } })).status, 400);
+  });
+
   it("change the lucky odds, with 0 pausing the giveaway", async () => {
     await call("/api/admin/odds", { auth: boss, body: { percent: 0 } });
     assert.strictEqual((await call("/api/lucky", { method: "POST" })).status, 503);
