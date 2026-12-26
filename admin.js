@@ -50,7 +50,8 @@ const readMood = async (env) => {
   return Object.hasOwn(MOODS, mood) ? mood : "jolly";
 };
 export const moodPrompt = async (env) => MOODS[await readMood(env)];
-export const isStorming = async (env) => Number(await readExtra(env, "storm_until")) > Date.now();
+// Milliseconds of storm left. A page gets this once, when it opens, and stops the snow by itself.
+export const stormLeft = async (env) => Math.max(0, (Number(await readExtra(env, "storm_until")) || 0) - Date.now());
 
 const clean = (email) => String(email || "").trim().toLowerCase();
 const banId = (env, email) => scramble(env, `ban:${clean(email)}`);
@@ -98,7 +99,7 @@ async function state(env) {
     aiOff: await aiIsOff(env),
     announcement: await announcement(env),
     odds: await readOdds(env),
-    storm: await isStorming(env),
+    storm: (await stormLeft(env)) > 0,
     mood: await readMood(env),
     codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
     bans

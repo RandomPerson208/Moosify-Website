@@ -692,7 +692,7 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     setNavAuthState(authenticated, email);
     showOwnerMoose(data.owner === true);
     showAnnouncement(data.announcement);
-    showStorm(data.storm === true);
+    showStorm(data.stormLeft);
     if (accountSync) {
       try {
         await loadAccountData({ mergeGuest });
@@ -720,10 +720,11 @@ function showAnnouncement(text) {
   bar.textContent = text;
 }
 
-// A snow storm the owner can set off from the dashboard.
-function showStorm(on) {
+// A snow storm the owner can set off from the dashboard. Pages only hear about it when they
+// open, along with how many milliseconds are left, so asking costs no extra requests.
+function showStorm(left) {
   let storm = document.querySelector(".storm");
-  if (!on) return storm?.remove();
+  if (!(left > 0)) return storm?.remove();
   if (storm) return;
   storm = document.createElement("div");
   storm.className = "storm";
@@ -736,17 +737,8 @@ function showStorm(on) {
     storm.append(flake);
   }
   document.body.append(storm);
+  setTimeout(() => storm.remove(), left);
 }
-
-async function checkStorm() {
-  if (document.hidden) return;
-  try {
-    const response = await fetch(`${apiBase()}/api/storm`);
-    if (response.ok) showStorm((await response.json()).storm === true);
-  } catch {}
-}
-setInterval(checkStorm, 30_000);
-document.addEventListener("visibilitychange", checkStorm);
 
 // Only the owner gets this: a golden moose at the bottom that opens the dashboard.
 // The server decides who that is, and checks again on every dashboard request.

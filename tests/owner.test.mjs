@@ -2,7 +2,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 import { createHmac } from "node:crypto";
 import worker from "../cloudflare-worker.js";
-import { LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY } from "../admin.js";
+import { LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY, STORM_MINUTES } from "../admin.js";
 import { upsertUser } from "../accounts.js";
 import { createFakeD1 } from "./helpers/d1.mjs";
 
@@ -75,10 +75,11 @@ describe("Owner controls", () => {
   it("start and stop a snow storm", async () => {
     assert.strictEqual((await call("/api/admin/storm", { auth: kid, body: { on: true } })).status, 403);
     await call("/api/admin/storm", { auth: boss, body: { on: true } });
-    assert.strictEqual((await call("/api/auth-status")).storm, true);
-    assert.strictEqual((await call("/api/storm")).storm, true);
+    const { stormLeft } = await call("/api/auth-status");
+    assert.ok(stormLeft > 0 && stormLeft <= STORM_MINUTES * 60_000, String(stormLeft));
+    assert.strictEqual((await call("/api/admin/state", { auth: boss })).storm, true);
     await call("/api/admin/storm", { auth: boss, body: { on: false } });
-    assert.strictEqual((await call("/api/auth-status")).storm, false);
+    assert.strictEqual((await call("/api/auth-status")).stormLeft, 0);
   });
 
   it("set Moosy's mood in the system prompt", async () => {

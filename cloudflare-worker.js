@@ -4,7 +4,7 @@
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
 import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
 import { networkKey, chatAllowed } from "./limits.js";
-import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute, moodPrompt, isStorming } from "./admin.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute, moodPrompt, stormLeft } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -433,7 +433,7 @@ async function handleRequest(request, env, ctx) {
         ...(isOwner(env, user) ? { owner: true } : {}),
         persistence: !!env.DB,
         announcement: await announcement(env),
-        storm: await isStorming(env),
+        stormLeft: await stormLeft(env),
         ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
@@ -515,14 +515,6 @@ async function handleRequest(request, env, ctx) {
     }
     return new Response(JSON.stringify(result || { error: "No roll right now" }), {
       status: result ? 200 : 503,
-      headers: { "Content-Type": "application/json", ...corsHeaders }
-    });
-  }
-
-  // Open pages ask this now and then, so a storm reaches them without a reload
-  if (pathname === "/api/storm" && request.method === "GET") {
-    return new Response(JSON.stringify({ storm: await isStorming(env) }), {
-      status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders }
     });
   }
