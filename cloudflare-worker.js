@@ -516,6 +516,14 @@ async function handleRequest(request, env, ctx) {
     });
   }
 
+  // Open pages ask this now and then, so a storm reaches them without a reload
+  if (pathname === "/api/storm" && request.method === "GET") {
+    return new Response(JSON.stringify({ storm: await isStorming(env) }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
   // Owner dashboard
   if (pathname.startsWith("/api/admin/")) {
     const user = await getAuthenticatedUser(request, env);

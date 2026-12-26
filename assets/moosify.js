@@ -738,6 +738,16 @@ function showStorm(on) {
   document.body.append(storm);
 }
 
+async function checkStorm() {
+  if (document.hidden) return;
+  try {
+    const response = await fetch(`${apiBase()}/api/storm`);
+    if (response.ok) showStorm((await response.json()).storm === true);
+  } catch {}
+}
+setInterval(checkStorm, 30_000);
+document.addEventListener("visibilitychange", checkStorm);
+
 // Only the owner gets this: a golden moose at the bottom that opens the dashboard.
 // The server decides who that is, and checks again on every dashboard request.
 function showOwnerMoose(show) {

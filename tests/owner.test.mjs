@@ -76,6 +76,7 @@ describe("Owner controls", () => {
     assert.strictEqual((await call("/api/admin/storm", { auth: kid, body: { on: true } })).status, 403);
     await call("/api/admin/storm", { auth: boss, body: { on: true } });
     assert.strictEqual((await call("/api/auth-status")).storm, true);
+    assert.strictEqual((await call("/api/storm")).storm, true);
     await call("/api/admin/storm", { auth: boss, body: { on: false } });
     assert.strictEqual((await call("/api/auth-status")).storm, false);
   });
