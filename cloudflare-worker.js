@@ -222,6 +222,9 @@ async function validateGoogleIdToken(token, clientId) {
   // Check audience (must be your Google Client ID)
   if (!clientId || payload.aud !== clientId) return null;
 
+  // The owner page and bans go by email, so Google must vouch that it is really theirs
+  if (payload.email_verified !== true) return null;
+
   // Verify signature using Google's public keys
   let keys = await fetchGoogleCerts();
   let key = keys.find((k) => k.kid === header.kid);

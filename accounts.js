@@ -77,12 +77,17 @@ async function findAccount(env, sub) {
   return { uid, row: await byId(uid) };
 }
 
+const today = () => Math.floor(Date.now() / 86_400_000);
+// Where a deleted account's use of today's allowance is kept, so signing up again does not reset it.
+// Cleared the next day along with the rest of chat_usage.
+const savesId = async (env, sub) => `saves:${await scramble(env, `saves:${sub}`)}`;
+
 export async function upsertUser(env, user) {
   const now = Date.now();
   const { uid } = await findAccount(env, user.sub);
   await env.DB.prepare(
-    `INSERT INTO users (id, email, name, picture, created_at, last_login_at, session_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO users (id, email, name, picture, created_at, last_login_at, session_key, writes_day, writes_used)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT used FROM chat_usage WHERE day = ? AND who = ?), 0))
      ON CONFLICT(id) DO UPDATE SET
        email = excluded.email,
        name = excluded.name,
@@ -95,7 +100,10 @@ export async function upsertUser(env, user) {
     await sealOptional(env, `${user.sub}:picture`, user.picture),
     now,
     now,
-    randomKey()
+    randomKey(),
+    today(),
+    today(),
+    await savesId(env, user.sub)
   ).run();
   return (await findSession(env, user.sub))?.session_key ?? "";
 }
@@ -111,7 +119,7 @@ export async function endSessions(env, sub) {
 }
 
 async function spendWrites(env, uid, rows) {
-  const day = Math.floor(Date.now() / 86_400_000);
+  const day = today();
   const result = await env.DB.prepare(
     `UPDATE users SET writes_used = CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ?, writes_day = ?
      WHERE id = ? AND CASE WHEN writes_day = ? THEN writes_used ELSE 0 END + ? <= ${DAILY_WRITE_BUDGET}`
@@ -303,6 +311,11 @@ export async function handleAccountRoute({ request, env, pathname, user, readBod
 
   if (method === "DELETE" && pathname === "/api/me") {
     await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO chat_usage (day, who, used)
+         SELECT writes_day, ?, writes_used FROM users WHERE id = ? AND writes_day = ? AND writes_used > 0
+         ON CONFLICT(day, who) DO UPDATE SET used = MAX(used, excluded.used)`
+      ).bind(await savesId(env, sub), uid, today()),
       env.DB.prepare("DELETE FROM chat_logs WHERE owner = ?").bind(await chatOwner(env, sub)),
       env.DB.prepare("DELETE FROM cart_items WHERE user_id = ?").bind(uid),
       env.DB.prepare("DELETE FROM orders WHERE user_id = ?").bind(uid),

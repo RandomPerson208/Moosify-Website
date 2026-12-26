@@ -219,7 +219,7 @@ describe("Google key rotation", () => {
     const googleToken = (key) => {
       const now = Math.floor(realNow() / 1000);
       const head = b64url({ alg: "RS256", kid: key.kid, typ: "JWT" });
-      const body = b64url({ iss: "https://accounts.google.com", aud: "test-client-id", sub: "42", email: "moosy@moosify.com", exp: now + 3600 });
+      const body = b64url({ iss: "https://accounts.google.com", aud: "test-client-id", sub: "42", email: "moosy@moosify.com", email_verified: true, exp: now + 3600 });
       const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(key.privateKey, "base64url");
       return `${head}.${body}.${sig}`;
     };

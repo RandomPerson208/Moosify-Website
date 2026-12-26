@@ -275,7 +275,7 @@ describe("Login creates the user", () => {
     const googleToken = (name, overrides = {}) => {
       const now = Math.floor(Date.now() / 1000);
       const head = b64url({ alg: "RS256", kid: "acct-key", typ: "JWT" });
-      const body = b64url({ iss: "https://accounts.google.com", aud: "test-client-id", sub: "g-123", email: "ann@moosify.com", name, picture: "https://img/a.png", exp: now + 3600, ...overrides });
+      const body = b64url({ iss: "https://accounts.google.com", aud: "test-client-id", sub: "g-123", email: "ann@moosify.com", email_verified: true, name, picture: "https://img/a.png", exp: now + 3600, ...overrides });
       const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(privateKey, "base64url");
       return `${head}.${body}.${sig}`;
     };
@@ -298,6 +298,12 @@ describe("Login creates the user", () => {
       // A correctly signed Google token with no expiry must be refused
       const noExp = await call("/api/login", { method: "POST", body: { credential: googleToken("Ann", { exp: undefined }) } });
       assert.strictEqual(noExp.status, 401);
+
+      // So must one whose email Google has not verified
+      for (const email_verified of [false, undefined, "false"]) {
+        const unverified = await call("/api/login", { method: "POST", body: { credential: googleToken("Ann", { email_verified }) } });
+        assert.strictEqual(unverified.status, 401);
+      }
 
       // The token we just got works on the account routes
       const me = await call("/api/me/data", { token: data.token });

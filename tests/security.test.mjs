@@ -110,6 +110,32 @@ describe("Saving", () => {
     assert.ok(DB.rows("SELECT writes_used FROM users")[0].writes_used <= DAILY_WRITE_BUDGET);
   });
 
+  it("keeps the budget used up when the account is deleted and made again, until tomorrow", async () => {
+    const save = (auth, n) => call("/api/me/cart", { method: "PUT", auth, body: cart((n % 2) + 1) });
+    let auth = token({ sk: await upsertUser(env, { sub: "ann" }) });
+    for (let n = 0; n < DAILY_WRITE_BUDGET && (await save(auth, n)).status === 200; n++);
+
+    for (let round = 0; round < 2; round++) {
+      assert.strictEqual((await call("/api/me", { method: "DELETE", auth })).status, 200);
+      auth = token({ sk: await upsertUser(env, { sub: "ann" }) });
+      assert.strictEqual((await save(auth, 0)).status, 429);
+    }
+    assert.ok(!DB.rows("SELECT who FROM chat_usage").some(({ who }) => who.includes("ann")));
+
+    const realNow = Date.now;
+    Date.now = () => realNow() + 86_400_000;
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      auth = token({ sk: await upsertUser(env, { sub: "ann" }), iat: now, exp: now + 3600 });
+      assert.strictEqual((await save(auth, 0)).status, 200);
+      await call("/api/me", { method: "DELETE", auth });
+      auth = token({ sk: await upsertUser(env, { sub: "ann" }), iat: now, exp: now + 3600 });
+      assert.strictEqual((await save(auth, 0)).status, 200);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it("has the same products and prices as the website", () => {
     const js = readFileSync(new URL("../assets/moosify.js", import.meta.url), "utf8");
     const site = [...js.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", description: "[^"]*", price: ([\d.]+) \}/g)];
