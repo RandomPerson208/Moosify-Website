@@ -5,43 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Owner | Moosify</title>
-  <link rel="stylesheet" href="/assets/moosify.css">
-  <style>
-    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
-    section { background: var(--panel); border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 16px; margin-top: 20px; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: var(--seam); overflow-wrap: anywhere; }
-    button, input { font: inherit; min-height: 40px; padding: 6px 14px; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 10px; }
-    button { font-weight: 800; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
-    input { width: 100%; margin-bottom: 8px; }
-    .used { opacity: .55; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Fraunces:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/moosify.css?v=2">
+  <link rel="stylesheet" href="/owner/owner.css">
 </head>
-<body>
+<body class="owner">
+  <header class="site-header">
+    <nav class="nav">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/moosy-ceo-cutout.png" alt="">
+        <span class="brand-title brand-font"><strong>Moosify</strong></span>
+      </a>
+      <a class="button secondary" href="/">Back to shop</a>
+    </nav>
+  </header>
   <main>
-    <p><a href="/">Back to Moosify</a></p>
-    <h1>Owner dashboard</h1>
+    <div class="top">
+      <h1 class="brand-font">Moosy's <em>back office</em></h1>
+      <img src="/moosy-ceo-cutout.png" alt="Moosy">
+    </div>
     <p data-note role="status">Loading...</p>
-    <div data-panel hidden>
-      <section>
-        <h2>Moosy's AI</h2>
-        <p data-ai></p>
-        <button type="button" data-ai-button></button>
-      </section>
-      <section>
-        <h2>Lucky moose codes</h2>
-        <input data-search placeholder="Type a code from a screenshot" autocomplete="off">
-        <p data-result></p>
+    <div class="grid" data-panel hidden>
+      <section class="card codes">
+        <h2 class="brand-font">Lucky moose</h2>
+        <input data-search placeholder="Check a code" aria-label="Check a code" autocomplete="off" spellcheck="false">
+        <p class="stamp" data-result role="status"></p>
         <h3>Not redeemed</h3>
         <ul data-codes></ul>
         <h3>Redeemed</h3>
         <ul data-used></ul>
       </section>
-      <section>
-        <h2>Bans</h2>
+      <section class="card ai">
+        <h2 class="brand-font">Moosy's AI</h2>
+        <p class="pill" data-ai></p>
+        <button type="button" class="button full" data-ai-button></button>
+      </section>
+      <section class="card bans">
+        <h2 class="brand-font">Bans</h2>
         <form data-ban>
-          <input type="email" required placeholder="Email to ban">
-          <button>Ban</button>
+          <input type="email" required placeholder="Email" aria-label="Email to ban">
+          <button class="button">Ban</button>
         </form>
         <ul data-bans></ul>
       </section>

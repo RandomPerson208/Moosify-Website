@@ -35,40 +35,47 @@
   function row(text, label, action) {
     const item = document.createElement("li");
     const span = document.createElement("span");
-    const button = document.createElement("button");
     span.textContent = text;
     item.append(span);
     if (label) {
+      const button = document.createElement("button");
       button.type = "button";
+      button.className = "button orange";
       button.textContent = label;
       button.addEventListener("click", action);
       item.append(button);
-    } else {
-      span.className = "used";
     }
     return item;
   }
 
   function empty(text) {
     const item = document.createElement("li");
+    item.className = "none";
     item.textContent = text;
     return item;
   }
 
   function draw() {
-    $("[data-ai]").textContent = state.aiOff ? "The AI is OFF for everyone." : "The AI is on.";
+    $("[data-ai]").textContent = state.aiOff ? "Off for everyone" : "On";
+    $("[data-ai]").classList.toggle("off", state.aiOff);
     $("[data-ai-button]").textContent = state.aiOff ? "Turn AI on" : "Shut down AI";
 
     const wanted = $("[data-search]").value.trim().toUpperCase();
     const match = state.codes.find((c) => c.code === wanted);
+    $("[data-result]").classList.toggle("bad", !match || !!match.claimed);
     $("[data-result]").textContent = !wanted ? "" : !match ? "Not a real code." : match.claimed ? "Already redeemed." : "Valid.";
 
     const list = (used) => state.codes.filter((c) => !!c.claimed === used && c.code.includes(wanted)).map((c) => {
-      const text = `${c.code} \u00b7 won ${new Date(c.created_at).toLocaleDateString()}`;
-      if (used) return row(text);
-      return row(text, "Redeem", () => {
+      const item = used ? row("") : row("", "Redeem", () => {
         if (confirm(`Redeem code ${c.code}? This cannot be undone.`)) call("claim", { code: c.code });
       });
+      const code = document.createElement("b");
+      const when = document.createElement("small");
+      code.textContent = c.code;
+      when.textContent = `Won ${new Date(c.created_at).toLocaleDateString()}`;
+      item.firstChild.append(code, when);
+      item.className = used ? "ticket used" : "ticket";
+      return item;
     });
     const open = list(false), done = list(true);
     $("[data-codes]").replaceChildren(...(open.length ? open : [empty("None.")]));
