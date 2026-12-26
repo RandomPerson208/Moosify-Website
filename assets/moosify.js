@@ -691,6 +691,7 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     accountSync = authenticated && data.persistence === true;
     setNavAuthState(authenticated, email);
     showOwnerMoose(data.owner === true);
+    showAnnouncement(data.announcement);
     if (accountSync) {
       try {
         await loadAccountData({ mergeGuest });
@@ -703,6 +704,19 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     accountSync = false;
     setNavAuthState(false, "");
   }
+}
+
+// The owner's message to everyone, set on the dashboard.
+function showAnnouncement(text) {
+  let bar = document.querySelector(".announce");
+  if (!text) return bar?.remove();
+  if (!bar) {
+    bar = document.createElement("p");
+    bar.className = "announce";
+    bar.setAttribute("role", "status");
+    document.querySelector(".site-header").after(bar);
+  }
+  bar.textContent = text;
 }
 
 // Only the owner gets this: a golden moose at the bottom that opens the dashboard.

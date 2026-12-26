@@ -63,6 +63,23 @@ describe("Owner controls", () => {
     assert.strictEqual((await call("/api/admin/ban", { auth: boss, body: { email: "boss@example.com" } })).status, 400);
   });
 
+  it("post and take down an announcement", async () => {
+    assert.strictEqual((await call("/api/admin/announce", { auth: kid, body: { text: "hi" } })).status, 403);
+    await call("/api/admin/announce", { auth: boss, body: { text: " Snow day " } });
+    assert.strictEqual((await call("/api/auth-status")).announcement, "Snow day");
+    assert.strictEqual((await call("/api/admin/announce", { auth: boss, body: { text: "x".repeat(201) } })).status, 400);
+    await call("/api/admin/announce", { auth: boss, body: { text: "" } });
+    assert.strictEqual((await call("/api/auth-status")).announcement, "");
+  });
+
+  it("change the lucky odds, with 0 pausing the giveaway", async () => {
+    await call("/api/admin/odds", { auth: boss, body: { percent: 0 } });
+    assert.strictEqual((await call("/api/lucky", { method: "POST" })).status, 503);
+    await call("/api/admin/odds", { auth: boss, body: { percent: 100 } });
+    assert.strictEqual((await call("/api/lucky", { method: "POST" })).won, true);
+    assert.strictEqual((await call("/api/admin/odds", { auth: boss, body: { percent: 101 } })).status, 400);
+  });
+
   it("list only server-made codes, capped per network, and mark them claimed", async () => {
     const realRandom = Math.random;
     Math.random = () => 0;

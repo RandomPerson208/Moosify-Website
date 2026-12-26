@@ -81,12 +81,29 @@
     $("[data-codes]").replaceChildren(...(open.length ? open : [empty("None.")]));
     $("[data-used]").replaceChildren(...(done.length ? done : [empty("None.")]));
 
+    $("[data-live]").textContent = state.announcement ? `Showing: ${state.announcement}` : "Nothing showing.";
+    $("[data-clear]").hidden = !state.announcement;
+    if (document.activeElement !== $("[data-odds] input")) $("[data-odds] input").value = state.odds;
+    $("[data-chance]").textContent = state.odds === 0 ? "Giveaway paused." : `${state.odds}% of new visitors win.`;
+
     const bans = state.bans.map((b) => row(b.email, "Unban", () => call("unban", { id: b.id })));
     $("[data-bans]").replaceChildren(...(bans.length ? bans : [empty("Nobody is banned.")]));
   }
 
   $("[data-ai-button]").addEventListener("click", () => call("ai", { off: !state.aiOff }));
   $("[data-search]").addEventListener("input", draw);
+  $("[data-announce]").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = event.currentTarget.querySelector("input");
+    if (input.value.trim() && (await call("announce", { text: input.value }))) input.value = "";
+  });
+  $("[data-clear]").addEventListener("click", () => call("announce", { text: "" }));
+  $("[data-odds]").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = event.currentTarget.querySelector("input");
+    input.blur();
+    call("odds", { percent: Number(input.value) });
+  });
   $("[data-ban]").addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = event.currentTarget.querySelector("input");

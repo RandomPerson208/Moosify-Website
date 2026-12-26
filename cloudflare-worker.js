@@ -4,7 +4,7 @@
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
 import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
 import { networkKey, chatAllowed } from "./limits.js";
-import { isOwner, isBanned, aiIsOff, luckyRoll, handleAdminRoute } from "./admin.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -429,6 +429,7 @@ async function handleRequest(request, env, ctx) {
         user: user ? { email: user.email, name: user.name } : null,
         ...(isOwner(env, user) ? { owner: true } : {}),
         persistence: !!env.DB,
+        announcement: await announcement(env),
         ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }

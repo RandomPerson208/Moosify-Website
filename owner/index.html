@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Owner | Moosify</title>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Fraunces:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/moosify.css?v=2">
+  <link rel="stylesheet" href="/assets/moosify.css?v=3">
   <link rel="stylesheet" href="/owner/owner.css">
 </head>
 <body class="owner">
@@ -39,6 +39,23 @@
         <h2 class="brand-font">Moosy's AI</h2>
         <p class="pill" data-ai></p>
         <button type="button" class="button full" data-ai-button></button>
+      </section>
+      <section class="card">
+        <h2 class="brand-font">Announcement</h2>
+        <form data-announce>
+          <input maxlength="200" placeholder="Message for everyone" aria-label="Announcement">
+          <button class="button">Post</button>
+        </form>
+        <p class="live" data-live></p>
+        <button type="button" class="button secondary" data-clear>Take down</button>
+      </section>
+      <section class="card">
+        <h2 class="brand-font">Lucky odds</h2>
+        <form data-odds>
+          <input type="number" min="0" max="100" step="1" required aria-label="Percent of visitors who win">
+          <button class="button">Set %</button>
+        </form>
+        <p class="live" data-chance></p>
       </section>
       <section class="card bans">
         <h2 class="brand-font">Bans</h2>

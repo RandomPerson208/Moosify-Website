@@ -5,6 +5,28 @@ import { take } from "./limits.js";
 
 export const LUCKY_ROLLS_PER_DAY = 40; // per network; a whole school can share one
 export const LUCKY_WINS_PER_DAY = 5;
+export const DEFAULT_ODDS = 10; // percent of visitors who win
+const MAX_ANNOUNCEMENT = 200;
+
+const readSetting = async (env, name) =>
+  (await env.DB.prepare("SELECT value FROM settings WHERE name = ?").bind(name).first())?.value;
+const writeSetting = (env, name, value) =>
+  (value === null
+    ? env.DB.prepare("DELETE FROM settings WHERE name = ?").bind(name)
+    : env.DB.prepare("INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)").bind(name, value)
+  ).run();
+const readOdds = async (env) => Number((await readSetting(env, "lucky_odds")) ?? DEFAULT_ODDS);
+
+// Shown to every visitor; a database problem just means no banner.
+export async function announcement(env) {
+  if (!env.DB) return "";
+  try {
+    return (await readSetting(env, "announcement")) || "";
+  } catch (e) {
+    console.error("Could not read the announcement", e);
+    return "";
+  }
+}
 
 const clean = (email) => String(email || "").trim().toLowerCase();
 const banId = (env, email) => scramble(env, `ban:${clean(email)}`);
@@ -30,11 +52,13 @@ export async function aiIsOff(env) {
 
 // The server rolls and remembers winners, so only codes listed here are real.
 export async function luckyRoll(env, network) {
+  const odds = await readOdds(env);
+  if (odds === 0) return null; // paused: the browser asks again another day, so nobody is marked a loser
   const day = Math.floor(Date.now() / 86_400_000);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${day}:${network}`));
   const who = Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
   if (!(await take(env, day, `roll:${who}`, LUCKY_ROLLS_PER_DAY))) return null;
-  if (Math.random() >= 0.1 || !(await take(env, day, `win:${who}`, LUCKY_WINS_PER_DAY))) return { won: false };
+  if (Math.random() * 100 >= odds || !(await take(env, day, `win:${who}`, LUCKY_WINS_PER_DAY))) return { won: false };
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
   await env.DB.prepare("INSERT INTO lucky_codes (code, created_at) VALUES (?, ?)").bind(code, Date.now()).run();
   return { won: true, code };
@@ -48,6 +72,8 @@ async function state(env) {
   }
   return {
     aiOff: await aiIsOff(env),
+    announcement: await announcement(env),
+    odds: await readOdds(env),
     codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
     bans
   };
@@ -70,6 +96,17 @@ export async function handleAdminRoute({ request, env, pathname, readBody }) {
     await env.DB.prepare(
       body.off ? "INSERT OR REPLACE INTO settings (name, value) VALUES ('ai_off', '1')" : "DELETE FROM settings WHERE name = 'ai_off'"
     ).run();
+    return done();
+  }
+  if (pathname === "/api/admin/announce" && typeof body.text === "string") {
+    const text = body.text.trim();
+    if (text.length > MAX_ANNOUNCEMENT) return fail(400, `Keep it under ${MAX_ANNOUNCEMENT} characters`);
+    await writeSetting(env, "announcement", text || null);
+    return done();
+  }
+  if (pathname === "/api/admin/odds") {
+    if (!Number.isInteger(body.percent) || body.percent < 0 || body.percent > 100) return fail(400, "Pick a whole number from 0 to 100");
+    await writeSetting(env, "lucky_odds", String(body.percent));
     return done();
   }
   // One way only: a used code can never become valid again
