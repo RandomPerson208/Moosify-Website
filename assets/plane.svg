@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="Cartoon airplane above clouds">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#fff1c9"/></linearGradient></defs>
+  <rect width="900" height="506" fill="url(#sky)"/>
+  <circle cx="160" cy="130" r="62" fill="#ffe27a"/>
+  <g fill="#fff" opacity="0.9"><ellipse cx="170" cy="390" rx="110" ry="36"/><ellipse cx="230" cy="368" rx="64" ry="44"/><ellipse cx="720" cy="120" rx="96" ry="32"/><ellipse cx="770" cy="102" rx="56" ry="40"/></g>
+  <g transform="translate(455 250) rotate(-8)"><path d="M-30 0 L-120 140 L-55 140 L80 10Z" fill="#c8d3e6"/><path d="M-200 -10 L-262 -110 L-212 -110 L-130 -20Z" fill="#e5484d"/><rect x="-220" y="-38" width="440" height="76" rx="38" fill="#fff"/><path d="M-30 -10 L-90 -125 L-40 -125 L70 -10Z" fill="#dfe6f3"/><g fill="#3fc1ff"><circle cx="-130" cy="-8" r="11"/><circle cx="-86" cy="-8" r="11"/><circle cx="-42" cy="-8" r="11"/><circle cx="2" cy="-8" r="11"/><circle cx="46" cy="-8" r="11"/><circle cx="90" cy="-8" r="11"/></g><path d="M178 -26 C200 -22 214 -10 218 2 L178 2Z" fill="#2b4a7a"/></g>
+</svg>

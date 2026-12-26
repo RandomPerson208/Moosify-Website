@@ -15,7 +15,7 @@ const services = {
   donuts: {
     title: "Ishaan's Donuts",
     copy: "Order glazed classics, rainbow sprinkles, and the Triple Chocolate Shelf Special. The form is intentionally simple because donuts should not require a committee.",
-    image: "url('https://images.pexels.com/photos/1191639/pexels-photo-1191639.jpeg?auto=compress&cs=tinysrgb&w=1400')",
+    image: "url('/assets/donuts.svg')",
     products: [
       { id: "donut-sprinkle", name: "Rainbow Sprinkle Box", description: "Six soft donuts to share.", price: 18 },
       { id: "donut-chocolate", name: "Triple Chocolate Stack", description: "Rich chocolate donuts for serious snack missions.", price: 22 },
@@ -25,7 +25,7 @@ const services = {
   space: {
     title: "Moosa Rockets & Space",
     copy: "Schedule an imaginary launch, pick an orbit, and get a mission briefing for the bravest plush passengers in the galaxy.",
-    image: "url('https://images.pexels.com/photos/11086520/pexels-photo-11086520.jpeg?auto=compress&cs=tinysrgb&w=1400')",
+    image: "url('/assets/rocket.svg')",
     products: [
       { id: "space-seat", name: "Plush Orbit Seat", description: "One pretend launch seat with mission badge.", price: 79 },
       { id: "space-family", name: "Family Launch Pack", description: "Four passenger seats and a shelf-side countdown.", price: 249 },
@@ -35,7 +35,7 @@ const services = {
   airlines: {
     title: "Moosify Airlines",
     copy: "Book cloud-soft routes with snack service, cozy seats, and a tiny co-pilot for every passenger. Destinations include everywhere the shelf can imagine.",
-    image: "url('https://images.pexels.com/photos/8230826/pexels-photo-8230826.jpeg?auto=compress&cs=tinysrgb&w=1400')",
+    image: "url('/assets/plane.svg')",
     products: [
       { id: "air-cloud", name: "Cloud Hopper Ticket", description: "One cozy round-trip pretend flight.", price: 59 },
       { id: "air-snack", name: "Snack Class Upgrade", description: "Extra legroom, juice box, and plush blanket.", price: 29 },
@@ -45,7 +45,7 @@ const services = {
   cellplans: {
     title: "Moosify Cell Plans",
     copy: "Compare unlimited talk, text, and data options with a plan family that keeps the copy readable and the pricing imaginary.",
-    image: "url('https://images.pexels.com/photos/18379732/pexels-photo-18379732.jpeg?auto=compress&cs=tinysrgb&w=1400')",
+    image: "url('/assets/cell-tower.svg')",
     products: [
       { id: "cell-tiny", name: "Tiny Text Plan", description: "Calls, texts, and tiny messages for one plush.", price: 12 },
       { id: "cell-unlimited", name: "Unlimited Moose 5G", description: "Unlimited data for memes, maps, and shelf calls.", price: 35 },

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="Cartoon cell tower sending signals">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#eafaff"/></linearGradient></defs>
+  <rect width="900" height="506" fill="url(#sky)"/>
+  <g fill="#fff" opacity="0.9"><ellipse cx="170" cy="390" rx="110" ry="36"/><ellipse cx="230" cy="368" rx="64" ry="44"/><ellipse cx="720" cy="120" rx="96" ry="32"/><ellipse cx="770" cy="102" rx="56" ry="40"/></g>
+  <path d="M0 455 Q225 400 450 450 T900 440 V506 H0Z" fill="#7ac77a"/>
+  <g stroke="#4a5578" stroke-width="12" fill="none" stroke-linecap="round"><path d="M380 450 L450 130 L520 450"/><path d="M398 368 L502 368 M415 290 L485 290 M433 210 L467 210 M398 368 L485 290 M415 290 L467 210"/></g>
+  <circle cx="450" cy="118" r="18" fill="#e5484d"/>
+  <g stroke="#2b6cb0" stroke-width="10" fill="none" stroke-linecap="round"><path d="M405 75 Q375 118 405 161 M495 75 Q525 118 495 161 M370 45 Q318 118 370 191 M530 45 Q582 118 530 191"/></g>
+</svg>
