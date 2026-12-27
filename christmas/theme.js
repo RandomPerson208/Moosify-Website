@@ -74,7 +74,7 @@
   reword("[data-chat-log-page]", "Moosy: Hey, I’m Moosy.", "Moosy: Ho ho what do you want.");
 
   // --- fireplace, one stocking per department ---
-  const STOCKINGS = [["Phones", "phones", "#c13b3f"], ["Donuts", "donuts", "#f0b429"], ["Space", "space", "#1f6fa8"], ["Flights", "airlines", "#4f9d78"], ["Plans", "cell-plans", "#f07d1f"]];
+  const STOCKINGS = [["Phones", "phones", "#c13b3f"], ["Donuts", "donuts", "#f0b429"], ["Flights", "airlines", "#4f9d78"], ["Plans", "cell-plans", "#f07d1f"]];
   const hearth = el("section", "c-hearth", `<div class="c-chimney"><div class="c-mantel"></div>
     <nav class="c-stockings" aria-label="Stockings">${STOCKINGS.map(([name, slug, color]) => `<a class="c-stocking" href="/shop/${slug}/">
       <svg viewBox="0 0 70 96" aria-hidden="true" stroke="#2b1d14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">

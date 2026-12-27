@@ -22,16 +22,6 @@ const services = {
       { id: "donut-party", name: "Shelf Party Dozen", description: "Twelve assorted donuts with extra napkins.", price: 34 }
     ]
   },
-  space: {
-    title: "Moosa Rockets & Space",
-    copy: "Schedule an imaginary launch, pick an orbit, and get a mission briefing for the bravest plush passengers in the galaxy.",
-    image: "url('/assets/rocket.svg')",
-    products: [
-      { id: "space-seat", name: "Plush Orbit Seat", description: "One pretend launch seat with mission badge.", price: 79 },
-      { id: "space-family", name: "Family Launch Pack", description: "Four passenger seats and a shelf-side countdown.", price: 249 },
-      { id: "space-mars", name: "Mars Picnic Mission", description: "A full imaginary trip with snack cargo.", price: 399 }
-    ]
-  },
   airlines: {
     title: "Moosify Airlines",
     copy: "Book cloud-soft routes with snack service, cozy seats, and a tiny co-pilot for every passenger. Destinations include everywhere the shelf can imagine.",
@@ -335,7 +325,7 @@ function hidePrimaryViews() {
 function renderRoutePages() {
   const allProducts = document.querySelector("[data-all-products]");
   const shopGrid = document.querySelector("[data-shop-grid]");
-  const iconNames = { phones: "smartphone", donuts: "circle-dot", space: "rocket", airlines: "plane", cellplans: "radio-tower" };
+  const iconNames = { phones: "smartphone", donuts: "circle-dot", airlines: "plane", cellplans: "radio-tower" };
 
   allProducts.innerHTML = Object.entries(services).map(([serviceKey, service]) => `
     <section class="catalog-group">
@@ -349,7 +339,7 @@ function renderRoutePages() {
     </section>
   `).join("");
 
-  const servicePaths = { phones: "phones", donuts: "donuts", space: "space", airlines: "airlines", cellplans: "cell-plans" };
+  const servicePaths = { phones: "phones", donuts: "donuts", airlines: "airlines", cellplans: "cell-plans" };
   shopGrid.innerHTML = Object.entries(services).map(([serviceKey, service]) => {
     const image = service.image.replace(/^url\(['"]?|['"]?\)$/g, "");
     return `
@@ -652,7 +642,6 @@ function updatePageIdentity(route) {
     "mobile-lab": "OPhone Lab | Moosify",
     "shop/phones": "OPhones | Moosify",
     "shop/donuts": "Ishaan's Donuts | Moosify",
-    "shop/space": "Rockets & Space | Moosify",
     "shop/airlines": "Airlines | Moosify",
     "shop/cell-plans": "Cell Plans | Moosify",
   };
@@ -869,7 +858,6 @@ function showPath(path, replace = false) {
   const departmentRoutes = {
     "shop/phones": "phones",
     "shop/donuts": "donuts",
-    "shop/space": "space",
     "shop/airlines": "airlines",
     "shop/cell-plans": "cellplans"
   };

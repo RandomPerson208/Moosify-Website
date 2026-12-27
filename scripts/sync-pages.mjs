@@ -14,7 +14,6 @@ const pages = {
   "mobile-lab/index.html": "OPhone Lab | Moosify",
   "shop/phones/index.html": "OPhones | Moosify",
   "shop/donuts/index.html": "Ishaan's Donuts | Moosify",
-  "shop/space/index.html": "Rockets & Space | Moosify",
   "shop/airlines/index.html": "Airlines | Moosify",
   "shop/cell-plans/index.html": "Cell Plans | Moosify"
 };

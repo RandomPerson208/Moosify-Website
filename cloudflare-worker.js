@@ -753,7 +753,7 @@ async function handleRequest(request, env, ctx) {
     }
   }
 
-  const fallbackReply = "I’m here to help you with phones, donuts, rockets, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
+  const fallbackReply = "I’m here to help you with phones, donuts, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
   console.error("No AI answered", providerAttempts.join(", ")); // for the logs, not the visitor
   return new Response(JSON.stringify({ reply: fallbackReply, fallback: true }), {
     status: 200,

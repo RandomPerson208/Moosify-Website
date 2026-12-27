@@ -178,7 +178,6 @@ function updatePageIdentity(route) {
     "mobile-lab": "OPhone Lab | Moosify",
     "shop/phones": "OPhones | Moosify",
     "shop/donuts": "Ishaan's Donuts | Moosify",
-    "shop/space": "Rockets & Space | Moosify",
     "shop/airlines": "Airlines | Moosify",
     "shop/cell-plans": "Cell Plans | Moosify"
   };
@@ -195,7 +194,6 @@ function resolveRoute(path) {
   const departmentRoutes = {
     "shop/phones": "phones",
     "shop/donuts": "donuts",
-    "shop/space": "space",
     "shop/airlines": "airlines",
     "shop/cell-plans": "cellplans"
   };

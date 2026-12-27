@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="Cartoon rocket flying through stars">
-  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10163f"/><stop offset="1" stop-color="#4a3b8f"/></linearGradient></defs>
-  <rect width="900" height="506" fill="url(#sky)"/>
-  <g fill="#fff"><circle cx="90" cy="70" r="4"/><circle cx="190" cy="200" r="3"/><circle cx="130" cy="340" r="5"/><circle cx="310" cy="110" r="3"/><circle cx="620" cy="80" r="4"/><circle cx="720" cy="230" r="3"/><circle cx="820" cy="380" r="5"/><circle cx="780" cy="60" r="3"/><circle cx="260" cy="430" r="3"/><circle cx="660" cy="440" r="4"/></g>
-  <circle cx="740" cy="150" r="52" fill="#ffd98a"/>
-  <g transform="translate(430 250) rotate(35)"><path d="M-38 118 L0 210 L38 118Z" fill="#ff9f1c"/><path d="M-20 118 L0 172 L20 118Z" fill="#ffe066"/><path d="M-60 40 L-112 128 L-52 112Z M60 40 L112 128 L52 112Z" fill="#e5484d"/><path d="M0 -180 C80 -100 72 40 56 120 L-56 120 C-72 40 -80 -100 0 -180Z" fill="#f4f6ff"/><path d="M0 -180 C32 -148 50 -115 57 -88 L-57 -88 C-50 -115 -32 -148 0 -180Z" fill="#e5484d"/><circle cy="-25" r="34" fill="#3fc1ff" stroke="#9aa4c7" stroke-width="10"/></g>
-</svg>
