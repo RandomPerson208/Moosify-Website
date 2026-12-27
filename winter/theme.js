@@ -60,7 +60,7 @@
   function egg(id, msg) {
     toast(msg); if (found.has(id)) return; found.add(id);
     badge.style.display = "block"; badge.textContent = `❄ ${found.size}/${TOTAL}`;
-    if (found.size === TOTAL) setTimeout(() => toast("All six. Code: SNOWMOOSE"), 2800);
+    if (found.size === TOTAL) setTimeout(() => toast("All six. Now type SNOWMOOSE."), 2800);
   }
   function burst(x, y, n) {
     for (let i = 0; i < n; i++) {
@@ -78,18 +78,36 @@
   });
 
   // 2–4. keyboard: Konami → aurora, "moo", "sleigh"
-  const K = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
-  let ki = 0, typed = "";
+  const K = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"].join();
+  let keys = [], typed = "";
   addEventListener("keydown", (e) => {
     if (/input|textarea/i.test(e.target.tagName)) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    ki = key === K[ki] ? ki + 1 : key === K[0] ? 1 : 0;
-    if (ki === K.length) { ki = 0; card.classList.toggle("w-aurora"); egg("aurora", "Northern lights: on."); }
+    // only the last ten presses count, so an extra Up, a held key or Shift+B doesn't spoil it
+    if (!e.repeat && key !== "Shift" && key !== "CapsLock") {
+      keys = [...keys, key].slice(-10);
+      if (keys.join() === K) {
+        egg("aurora", `Northern lights: ${card.classList.toggle("w-aurora") ? "on" : "off"}.`);
+        // the Down presses scroll the lights away; wait for that to finish, then bring them back
+        setTimeout(() => card.scrollIntoView({ block: "center", behavior: still.matches ? "auto" : "smooth" }), 300);
+      }
+    }
     if (key.length !== 1) return;
     typed = (typed + key).slice(-10);
-    if (typed.endsWith("moo")) { moo(); egg("moo", "MOOOOO."); }
+    if (typed.endsWith("moo") && !typed.endsWith("snowmoo")) { moo(); egg("moo", "MOOOOO."); }
     if (typed.endsWith("sleigh")) { launch(); egg("sleigh", "Not a reindeer. Still delivering."); }
+    if (typed.endsWith("snowmoose")) snowMoose();
   });
+
+  // The prize for all six: every Moosy turns to snow, on every page, until the code is typed again.
+  const root = document.documentElement, SNOW = "moosify-snowmoose";
+  try { if (localStorage.getItem(SNOW)) root.classList.add("w-snowmoose"); } catch (_) {}
+  function snowMoose() {
+    const on = root.classList.toggle("w-snowmoose");
+    try { if (on) localStorage.setItem(SNOW, "1"); else localStorage.removeItem(SNOW); } catch (_) {}
+    burst(innerWidth / 2, innerHeight / 2, 60); toast(on ? "Snow Moosy. Don't lick him." : "He thawed.");
+  }
+
   // Only ever one Moosy: inner pages speed up the sleigh he's in, home swaps the big Moosy for a sleigh until he lands.
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let landing, land = null, flight = [], off = true;

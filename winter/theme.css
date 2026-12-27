@@ -20,6 +20,14 @@ html.winter .hero h1 .swash { color: var(--berry);
 html.winter .hero-card { background: var(--night); transition: background .8s; }
 html.winter .hero-card.w-aurora { background: linear-gradient(170deg, #1d5246 0%, #1b3c52 40%, var(--night) 75%); }
 html.winter .hero-card::before { border-color: rgba(251, 243, 228, .28); z-index: 3; }
+/* northern lights: curtains of light behind Moosy */
+.w-aurora::after { content: ""; position: absolute; inset: 0 -15% 38%; z-index: 0; pointer-events: none; filter: blur(9px);
+  background: repeating-linear-gradient(98deg, transparent 0 3%, rgba(95, 240, 165, .75) 8%, rgba(80, 205, 220, .5) 13%, transparent 19%, rgba(170, 120, 240, .5) 25%, transparent 31%);
+  -webkit-mask-image: linear-gradient(transparent, #000 45%, transparent); mask-image: linear-gradient(transparent, #000 45%, transparent);
+  animation: w-lights-on 1.2s ease-out, w-lights 7s ease-in-out infinite alternate; }
+@keyframes w-lights-on { from { opacity: 0; } }
+@keyframes w-lights { from { transform: translateX(-5%) skewX(-7deg); } to { transform: translateX(5%) skewX(9deg); } }
+@media (prefers-reduced-motion: reduce) { .w-aurora::after { animation: none; } }
 .w-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .w-moon { position: absolute; top: 34px; right: 40px; width: 64px; height: 64px; border-radius: 50%; z-index: 1;
   background: #fbf3e4; border: 2px solid var(--ink); box-shadow: inset -12px -5px 0 #e6dcc6; cursor: pointer; }
@@ -76,5 +84,6 @@ html.winter .route-page .modal-head h2, html.winter .lab-page-head h1 { color: v
 .w-eggs { position: fixed; bottom: 16px; right: 16px; z-index: 100; background: var(--panel); border: 2px solid var(--ink);
   border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 13px; box-shadow: var(--shadow-sm); display: none; }
 .w-burst { position: fixed; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); pointer-events: none; z-index: 99; }
+html.w-snowmoose img[src$="moosy-ceo-cutout.png"] { filter: grayscale(1) brightness(2.1) contrast(.8) drop-shadow(0 0 1px #2b1d14) drop-shadow(0 0 5px #9fd0ea); }
 html.w-blizzard .hero-card, html.w-blizzard .w-band { animation: w-shake .25s infinite; }
 @keyframes w-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
