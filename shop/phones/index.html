@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Fraunces:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha256-NBFpKCDLjUdUP2lJaqJf1gOjWPRJgEb0HFCKWjNCIQ4=" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/moosify.css?v=6">
+  <link rel="stylesheet" href="/assets/moosify.css?v=7">
 </head>
 <body>
   <header class="site-header">
@@ -149,7 +149,7 @@
       <header class="route-heading">
         <span class="eyebrow">Everything Moosify makes</span>
         <h1 id="products-title" class="brand-font">All Products</h1>
-        <p>Phones, donuts, launches, flights and cell plans.</p>
+        <p>Phones, donuts, flights and cell plans.</p>
       </header>
       <div class="catalog-groups" data-all-products></div>
     </section>
@@ -277,7 +277,7 @@
           <label class="field">Name<input required placeholder="Moosy Moose" autocomplete="name"></label>
           <label class="field">Email<input type="email" required placeholder="you@example.com" autocomplete="email"></label>
         </div>
-        <label class="field">Delivery note<textarea required placeholder="Shelf address, launch pad, donut instructions..."></textarea></label>
+        <label class="field">Delivery note<textarea required placeholder="Shelf address, front door, donut instructions..."></textarea></label>
         <button class="button full orange" type="submit"><i class="icon" data-lucide="package-check"></i>Finish demo checkout</button>
         <p class="form-note" data-checkout-note></p>
       </form>
@@ -310,6 +310,7 @@
           </form>
 
           <div class="tester-stage" aria-label="3D OPhone model preview">
+            <div class="phone-label" id="tester-device-label">OPhone O1 on PineappleOS 1</div>
             <div class="phone-rig" id="phone-rig">
               <figure class="phone-face front">
                 <img id="tester-front" src="Ophones/O1/O1%20Front.jpg" alt="OPhone front">
@@ -317,7 +318,6 @@
               <figure class="phone-face back">
                 <img id="tester-back" src="Ophones/O1/O1%20Back.jpg" alt="OPhone back">
               </figure>
-              <div class="phone-label" id="tester-device-label">OPhone O1 on PineappleOS 1</div>
             </div>
           </div>
         </div>
@@ -340,6 +340,6 @@
       googleClientId: "__GOOGLE_CLIENT_ID_PLACEHOLDER__"
     };
   </script>
-  <script src="/assets/moosify.js?v=9"></script>
+  <script src="/assets/moosify.js?v=10"></script>
   </body>
 </html>

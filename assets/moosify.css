@@ -169,6 +169,18 @@ img {
   white-space: nowrap;
 }
 
+.nav-link .button-label { /* a signed-in email can be any length */
+  max-width: 24ch;
+  margin-bottom: -8px;
+  padding-bottom: 8px; /* keeps the wavy underline from being cut off */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-account-email] {
+  overflow-wrap: anywhere;
+}
+
 .nav-toggle {
   display: none;
 }
@@ -754,6 +766,7 @@ main {
 
 .product-list {
   display: grid;
+  align-self: start;
   gap: 12px;
   padding: 14px;
 }
@@ -764,9 +777,14 @@ main {
   gap: 14px;
   align-items: center;
   padding: 14px;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow-sm);
+}
+
+.catalog-group .product-row + .product-row {
+  margin-top: 12px;
 }
 
 .product-row h3,
@@ -942,6 +960,7 @@ main {
 
 .modal-card {
   width: min(100%, 460px);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: 8px 8px 0 var(--ink);
@@ -968,7 +987,7 @@ main {
 
 .chat-page-card {
   padding: 24px;
-  border: 1px solid #c8e6fb;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
@@ -1011,7 +1030,7 @@ main {
   width: min(260px, 70vw);
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #c8e6fb;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
@@ -1063,7 +1082,7 @@ main {
 
 .feature-item {
   padding: 24px;
-  border: 1px solid #c8e6fb;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
@@ -1145,6 +1164,7 @@ main {
   min-height: 520px;
   display: grid;
   place-items: center;
+  align-content: center;
   padding: 24px;
   overflow: hidden;
   perspective: 1200px;
@@ -1196,18 +1216,12 @@ main {
 }
 
 .phone-label {
-  position: absolute;
-  right: 16px;
-  top: 16px;
-  bottom: auto;
-  left: 16px;
-  z-index: 5;
-  transform: translateZ(220px);
-  padding: 12px;
+  padding: 10px 18px;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   color: #fff;
-  background: rgba(21, 102, 155, 0.92);
-  box-shadow: 0 16px 28px rgba(21, 102, 155, 0.25);
+  background: #15669b;
+  box-shadow: var(--shadow-sm);
   font-weight: 900;
   text-align: center;
 }
@@ -1227,7 +1241,7 @@ main {
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid transparent;
+  border: 2px solid transparent;
   border-radius: var(--radius);
   background: var(--panel);
   color: var(--muted);
@@ -1325,6 +1339,7 @@ main {
   height: 210px;
   overflow-y: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   align-content: start;
   margin-bottom: 14px;
@@ -1336,7 +1351,9 @@ main {
 
 .message {
   max-width: 85%;
+  overflow-wrap: anywhere;
   padding: 10px 12px;
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   color: #2f4054;
   background: var(--panel);
@@ -1385,7 +1402,7 @@ main {
   }
 
   .product-shop {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cart-panel {
@@ -1434,6 +1451,18 @@ main {
   .nav-actions.is-open {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .nav-link .button-label {
+    max-width: none;
+  }
+
+  .nav-link[data-action="logout"] { /* the email gets a row to itself on phones */
+    grid-column: span 2;
+  }
+
+  .nav-link[data-action="logout"] + .button {
+    grid-column: 1 / -1;
   }
 
   .nav-actions > *,
@@ -1499,7 +1528,7 @@ main {
 
   .nav-actions.is-open {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .nav-actions > *,
@@ -1568,6 +1597,11 @@ main {
     grid-template-columns: 1fr;
   }
 
+  .detail-visual {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
   .tester-stage {
     min-height: 420px;
     padding: 18px 8px;
@@ -1596,6 +1630,16 @@ main {
 
   .test-results {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .cart-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qty-controls {
+    justify-self: start;
   }
 }
 
@@ -1637,7 +1681,7 @@ main {
 .lucky-code { font-weight: 800; letter-spacing: .08em; border: 2px dashed var(--ink); border-radius: 10px; padding: 8px; }
 .lucky button, .lucky-tab { min-height: 40px; padding: 6px 18px; font-weight: 800; background: var(--panel); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 12px 5px 12px 5px; cursor: pointer; }
-.lucky-tab { position: fixed; right: 16px; bottom: 72px; z-index: 95; box-shadow: var(--shadow-sm); }
+.lucky-tab { margin-top: 12px; box-shadow: var(--shadow-sm); }
 
 /* the owner's golden moose */
 .owner-moose { display: block; width: 84px; margin: 12px auto 0; }

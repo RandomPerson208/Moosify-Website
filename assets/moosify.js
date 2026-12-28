@@ -773,6 +773,8 @@ function setNavAuthState(authenticated, email) {
   if (accountPanel) accountPanel.hidden = !authenticated;
   const accountEmail = document.querySelector("[data-account-email]");
   if (accountEmail) accountEmail.textContent = email;
+  const loginTitle = document.getElementById("login-title");
+  if (loginTitle) loginTitle.textContent = authenticated ? "Your account" : "Login";
   const savedNote = document.querySelector("[data-account-saved-note]");
   if (savedNote) {
     savedNote.textContent = accountSync
@@ -1275,7 +1277,8 @@ refreshIcons();
   reopen.className = "lucky-tab";
   reopen.textContent = "My sticker";
   reopen.addEventListener("click", () => box.showModal());
-  document.body.append(box, reopen);
+  document.body.append(box);
+  document.querySelector(".footer").append(reopen);
   if (!saved.seen) {
     box.showModal();
     localStorage.setItem(KEY, JSON.stringify({ ...saved, seen: true }));

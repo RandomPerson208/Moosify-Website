@@ -68,6 +68,7 @@
     fix(); new MutationObserver(fix).observe(box, { childList: true });
   });
   reword("[data-inline-cart], [data-modal-cart]", "Cart is empty.", "Sack's empty. Awkward.");
+  reword("[data-checkout-summary]", "Cart is empty.", "Sack's empty. Add something before checking out.");
 
   // --- chat ---
   $("#chat-title").textContent = "Talk to Moosy Claus";

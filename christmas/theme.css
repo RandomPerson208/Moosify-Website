@@ -17,6 +17,7 @@ html.christmas .brand-mark { object-position: 50% 0; }
 .c-bell { position: absolute; top: 100%; right: 10px; width: 36px; height: 42px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 0; }
 .c-bell svg { display: block; width: 100%; filter: drop-shadow(2px 2px 0 var(--ink)); }
 .c-bell:hover { transform: rotate(8deg); }
+html.christmas .w-icicles { padding-right: max(4%, 56px); } /* no icicle hides behind the bell */
 .c-bell[aria-pressed="true"] { animation: c-swing .58s ease-in-out infinite alternate; }
 @keyframes c-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 .c-bell:focus-visible, .c-tree:focus-visible, .c-gift:focus-visible, .c-stocking:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
