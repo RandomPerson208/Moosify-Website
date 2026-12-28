@@ -80,7 +80,6 @@ function loadChatHistory() {
 let savedChatHistory = loadChatHistory();
 const chatHistory = savedChatHistory.slice(-40);
 const pageChatLog = document.querySelector('[data-chat-log-page]');
-const pageAiStatus = document.querySelector('[data-ai-status-page]');
 function loadCart() {
   try {
     const raw = localStorage.getItem("moosify-cart");
@@ -305,8 +304,8 @@ if (CURRENT_CHAT_STATUS === "down") {
   const chatForm = document.querySelector("[data-chat-form-page]");
   if (chatForm) {
     chatForm.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
-    const status = document.querySelector("[data-ai-status-page]");
-    if (status) status.textContent = "Moosy chat is offline for testing. Check back soon!";
+    const chatInput = chatForm.querySelector("[data-chat-input-page]");
+    if (chatInput) chatInput.placeholder = "Moosy chat is offline. Check back soon!";
   }
 }
 
@@ -382,12 +381,14 @@ function clearChat() {
   chatHistory.length = 0;
   if (accountSync) {
     accountFetch("/api/me/chat", { method: "DELETE" }).catch(() => {
-      if (pageAiStatus) pageAiStatus.textContent = "Chat cleared here, but your saved copy could not be cleared. Try again.";
+      const notice = document.createElement("div");
+      notice.className = "message";
+      notice.textContent = "Chat cleared here, but your saved copy could not be cleared. Try again.";
+      pageChatLog.appendChild(notice);
     });
   }
   try { localStorage.removeItem("moosify-chat-history"); } catch {}
   pageChatLog.innerHTML = '<div class="message">Moosy: Hey, I’m Moosy. What are you thinking about today?</div>';
-  if (pageAiStatus && CURRENT_CHAT_STATUS !== "down") pageAiStatus.textContent = "Moosy brain: ready.";
   const sendButton = document.querySelector('[data-chat-form-page] button[type="submit"]');
   if (sendButton) sendButton.disabled = false;
   document.querySelector("[data-chat-input-page]")?.focus();
@@ -531,7 +532,6 @@ async function askMoosy(message) {
   const { items, total } = getCartTotals();
   // If chat is marked down, return maintenance message immediately
   if (CURRENT_CHAT_STATUS === "down") {
-      if (pageAiStatus) pageAiStatus.textContent = "Moosy brain: offline.";
       return "Our help desk chat is currently offline for testing. Check back soon!";
   }
   const payload = {
@@ -557,13 +557,8 @@ async function askMoosy(message) {
     if (!response.ok) throw new Error(`Moosy API returned ${response.status}`);
     const data = await response.json();
     if (!data.reply) throw new Error("Moosy API returned no reply");
-    const status = data.fallback
-      ? "Moosy brain: AI is unavailable, so this is a canned reply."
-      : data.provider ? `Moosy brain: ${data.provider}.` : "Moosy brain: AI online.";
-    if (pageAiStatus) pageAiStatus.textContent = status;
     return data.reply.replace(/^\s*moosy:\s*/i, "");
   } catch (error) {
-    if (pageAiStatus) pageAiStatus.textContent = "Moosy brain: local product guide.";
     return localMoosyReply(message);
   }
 }
