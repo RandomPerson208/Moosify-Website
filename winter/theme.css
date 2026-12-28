@@ -11,6 +11,8 @@ html.winter .site-header { overflow: visible; }
 .w-icicle:hover { transform: scaleY(1.15); }
 .w-icicle.fall { animation: w-fall .8s ease-in forwards; }
 @keyframes w-fall { to { transform: translateY(500px) rotate(25deg); opacity: 0; } }
+/* the announcement sits right below, so its text starts under the icicles, lights and bell */
+html.winter .announce { padding-top: 48px; }
 
 /* hero: swash goes icy */
 html.winter .hero h1 .swash { color: var(--berry);
