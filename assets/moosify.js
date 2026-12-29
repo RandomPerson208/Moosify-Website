@@ -44,6 +44,12 @@ const services = {
   }
 };
 
+// Presents opened on the Christmas homepage. The cart takes them, the shop never lists them.
+const freebies = [
+  { id: "gift-ophone-o1", name: "OPhone O1 (Used)", description: "Somebody's old phone.", price: 0 },
+  { id: "gift-donut", name: "Donut (Stale)", description: "One donut, a while ago.", price: 0 }
+];
+
 const moosifyConfig = window.MOOSIFY_CONFIG || {};
 const CURRENT_CHAT_STATUS = moosifyConfig.chatStatus || "up";
 const API_URL = moosifyConfig.apiUrl || "";
@@ -419,7 +425,8 @@ function findProduct(id) {
     const product = service.products.find((item) => item.id === id);
     if (product) return { ...product, serviceKey, serviceTitle: service.title };
   }
-  return null;
+  const freebie = freebies.find((item) => item.id === id);
+  return freebie ? { ...freebie, serviceTitle: "From Moosy Claus" } : null;
 }
 
 function renderProducts(products) {
@@ -571,7 +578,7 @@ function renderCart() {
     <div class="cart-line">
       <div>
         <strong>${item.name}</strong>
-        <small>${item.serviceTitle} · ${formatMoney(item.price)} each</small>
+        <small>${item.serviceTitle} · ${item.price ? formatMoney(item.price) : "$0.00"} each</small>
       </div>
       <span class="qty-controls">
         <button type="button" data-cart-delta="-1" data-cart-product="${item.id}" aria-label="Remove one ${item.name}">-</button>

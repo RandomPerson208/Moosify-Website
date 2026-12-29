@@ -14,5 +14,8 @@ export const CATALOG = new Map([
   ["air-world", { name: "World Tour Pass", price: 149 }],
   ["cell-tiny", { name: "Tiny Text Plan", price: 12 }],
   ["cell-unlimited", { name: "Unlimited Moose 5G", price: 35 }],
-  ["cell-family", { name: "Family Plan", price: 89 }]
+  ["cell-family", { name: "Family Plan", price: 89 }],
+  // Christmas presents: free, and not listed in the shop.
+  ["gift-ophone-o1", { name: "OPhone O1 (Used)", price: 0 }],
+  ["gift-donut", { name: "Donut (Stale)", price: 0 }]
 ]);

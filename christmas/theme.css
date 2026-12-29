@@ -37,8 +37,8 @@ html.christmas .w-icicles { padding-right: max(4%, 56px); } /* no icicle hides b
 
 /* presents */
 .c-pile { position: absolute; left: -2px; right: -2px; bottom: calc(100% - 5px); height: 15px; background: var(--snow); border: 2px solid var(--ink); border-radius: 14px 18px 5px 5px; }
-.c-gift { position: absolute; bottom: 5px; width: 46px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; }
-.c-gift svg, .c-falling svg { display: block; width: 100%; overflow: visible; }
+.c-gift { position: absolute; bottom: 5px; display: flex; align-items: flex-end; justify-content: center; width: 46px; aspect-ratio: 48 / 50; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; }
+.c-gift svg, .c-falling svg { display: block; width: calc(100% * var(--size, 1)); overflow: visible; } /* a tiny present keeps a full-size tap area */
 .c-gift:hover { transform: translateY(-4px) rotate(-4deg); }
 .c-gift.c-air { visibility: hidden; }
 .c-gift.c-thud { animation: c-thud .35s ease-out; }

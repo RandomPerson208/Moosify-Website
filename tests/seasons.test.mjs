@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { CATALOG } from "../catalog.js";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const loader = html.match(/<script>([\s\S]*?SEASONS[\s\S]*?)<\/script>/)[1];
@@ -40,4 +41,12 @@ test("every season has its files", () => {
   for (const [, name] of loader.matchAll(/name: "([\w-]+)"/g)) {
     for (const file of ["theme.css", "theme.js"]) assert.ok(existsSync(new URL(`../${name}/${file}`, import.meta.url)), `${name}/${file}`);
   }
+});
+
+// An id the server does not know makes it refuse the whole cart, so a typo here would stop carts from saving.
+test("presents that go in the sack are real, free products", async () => {
+  const theme = await readFile(new URL("../christmas/theme.js", import.meta.url), "utf8");
+  const ids = [...theme.matchAll(/"(gift-[\w-]+)"/g)].map(([, id]) => id);
+  assert.equal(ids.length, 2);
+  for (const id of ids) assert.equal(CATALOG.get(id)?.price, 0, id);
 });

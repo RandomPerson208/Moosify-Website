@@ -112,7 +112,20 @@
 
   // --- presents: he drops them mid-flight, they pile up on the plate, you open them ---
   const loot = deck(["Coal.", "A single donut.", "Socks. You're welcome.", "An OPhone O1. Used.", "Nothing. Budget cuts.", "A smaller present.", "Moose hair.",
-    "An IOU from Moosy.", "Batteries. No toy.", "Somebody else's present. Awkward.", "More coal.", "The box was the present."]);
+    "An IOU from Moosy.", "Batteries. No toy.", "Somebody else's present. Awkward.", "Coal.", "The box was the present."]);
+  // These two really go in the sack. The ids are in assets/moosify.js and catalog.js.
+  const KEEP = { "A single donut.": "gift-donut", "An OPhone O1. Used.": "gift-ophone-o1" };
+  // Opening one of these leaves a smaller present in its place: [what that one says, its size]
+  const INSIDE = { "A smaller present.": ["An even smaller present.", .55], "An even smaller present.": ["Glitter. It's everywhere now.", .3] };
+  // Coal gets worse every time, and he remembers until the tab closes.
+  const COAL = ["Coal.", "More coal.", "Okay, seriously, stop clicking."];
+  let coalCount = 0;
+  try { coalCount = Number(sessionStorage.getItem("moosify-coal")) || 0; } catch {}
+  function coal() {
+    const line = COAL[Math.min(coalCount++, COAL.length - 1)];
+    try { sessionStorage.setItem("moosify-coal", coalCount); } catch {}
+    return line;
+  }
   const PAPER = [["#c13b3f", "#fffaf0"], ["#4f9d78", "#f0b429"], ["#7fc4e8", "#c13b3f"], ["#f0b429", "#c13b3f"]];
   const paper = () => { const [box, bow] = PAPER[Math.floor(Math.random() * PAPER.length)]; return `<svg viewBox="0 0 48 50" aria-hidden="true" stroke="#2b1d14" stroke-width="2.5" stroke-linejoin="round">
     <rect x="6" y="22" width="36" height="26" fill="${box}"/><rect x="20" y="22" width="8" height="26" fill="${bow}"/>
@@ -120,15 +133,20 @@
   const pile = el("div", "c-pile"), spots = [1, 15, 29, 43, 57, 71, 85].map((left) => ({ left, gift: null }));
   plate.append(tree, pile);
 
-  function leave(spot, art) {
-    const gift = spot.gift = el("button", "c-gift", art, { type: "button", "aria-label": "Open present" });
-    gift.style.left = spot.left + "%"; pile.appendChild(gift);
+  function leave(spot, art, says, size = 1) {
+    const gift = spot.gift = el("button", "c-gift", art, { type: "button", "aria-label": size < 1 ? "Open tiny present" : "Open present" });
+    gift.style.left = spot.left + "%"; gift.style.setProperty("--size", size); pile.appendChild(gift);
     gift.addEventListener("click", () => {
       if (gift.classList.contains("c-open")) return;
-      gift.classList.add("c-open"); winter.toast(loot());
+      const got = says || loot(), inside = INSIDE[got];
+      gift.classList.add("c-open");
+      if (KEEP[got]) addToCart(KEEP[got]); // from assets/moosify.js
+      winter.toast(got === "Coal." ? coal() : KEEP[got] ? `${got} It's in your sack.` : got);
       setTimeout(() => {
-        const next = document.activeElement === gift && (pile.querySelector(".c-gift:not(.c-open):not(.c-air)") || tree);
-        gift.remove(); spot.gift = null; if (next) next.focus({ preventScroll: true });
+        const focused = document.activeElement === gift;
+        gift.remove(); spot.gift = null;
+        const smaller = inside && leave(spot, paper(), ...inside); if (smaller) smaller.classList.add("c-thud");
+        if (focused) (smaller || pile.querySelector(".c-gift:not(.c-open):not(.c-air)") || tree).focus({ preventScroll: true });
       }, 700);
     });
     return gift;
