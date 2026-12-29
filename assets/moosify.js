@@ -1334,10 +1334,58 @@ refreshIcons();
   box.className = "lucky";
   box.innerHTML = `<img src="/moosy-ceo-cutout.png" alt="Moosy">
     <h2>You found a lucky moose!</h2>
-    <p>Screenshot this and show it at school to get your sticker.</p>
-    <p class="lucky-code"></p>
+    <form class="lucky-name">
+      <label for="lucky-name">Enter your name to get your code.</label>
+      <input id="lucky-name" required minlength="2" maxlength="40" autocomplete="off" placeholder="First name, last initial">
+      <button>Get my code</button>
+    </form>
+    <p class="lucky-note" role="status"></p>
+    <div class="lucky-win">
+      <p class="lucky-code"><b></b><span></span></p>
+      <p><strong>Screenshot this and save the code too.</strong> Show it at school to get your sticker.</p>
+    </div>
     <form method="dialog"><button>Close</button></form>`;
-  box.querySelector(".lucky-code").textContent = `${saved.code} · ${saved.date}`;
+  const form = box.querySelector(".lucky-name"), win = box.querySelector(".lucky-win"), note = box.querySelector(".lucky-note");
+  const draw = () => {
+    form.hidden = !!saved.name;
+    win.hidden = !saved.name;
+    if (!saved.name) return;
+    win.querySelector("b").textContent = saved.code;
+    win.querySelector("span").textContent = `${saved.name} · ${saved.date}`;
+  };
+  const keep = (changes) => {
+    saved = { ...saved, ...changes };
+    localStorage.setItem(KEY, JSON.stringify(saved));
+  };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    note.textContent = "";
+    try {
+      const response = await fetch(`${apiBase()}/api/lucky/name`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: saved.code, name: form.querySelector("input").value })
+      });
+      const data = await response.json();
+      if (response.ok) {
+        keep({ name: data.name });
+        draw();
+      } else {
+        note.textContent = data.error;
+        if (response.status === 404) { // the owner cleared this code
+          keep({ won: false });
+          form.hidden = true;
+          reopen.remove();
+        }
+      }
+    } catch {
+      note.textContent = "Could not reach Moosy. Try again.";
+    }
+    button.disabled = false;
+  });
+  draw();
   const reopen = document.createElement("button");
   reopen.className = "lucky-tab";
   reopen.textContent = "My sticker";
@@ -1346,6 +1394,6 @@ refreshIcons();
   document.querySelector(".footer").append(reopen);
   if (!saved.seen) {
     box.showModal();
-    localStorage.setItem(KEY, JSON.stringify({ ...saved, seen: true }));
+    keep({ seen: true });
   }
 })();

@@ -1678,7 +1678,13 @@ main {
   border: 3px solid var(--ink); border-radius: 24px 10px 24px 10px; box-shadow: var(--shadow-sm); }
 .lucky::backdrop { background: rgba(27, 40, 54, .65); }
 .lucky img { display: block; width: 150px; margin: 0 auto 8px; }
-.lucky-code { font-weight: 800; letter-spacing: .08em; border: 2px dashed var(--ink); border-radius: 10px; padding: 8px; }
+.lucky [hidden], .lucky-note:empty { display: none; }
+.lucky-name { display: grid; gap: 10px; margin: 12px 0; }
+.lucky-name input { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; text-align: center; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 5px 12px 5px 12px; }
+.lucky .lucky-name button { background: var(--mint); }
+.lucky-note { font-weight: 800; }
+.lucky-code { border: 2px dashed var(--ink); border-radius: 10px; padding: 8px; overflow-wrap: anywhere; }
+.lucky-code b { display: block; font-size: 1.5rem; letter-spacing: .1em; user-select: all; }
 .lucky button, .lucky-tab { min-height: 40px; padding: 6px 18px; font-weight: 800; background: var(--panel); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 12px 5px 12px 5px; cursor: pointer; }
 .lucky-tab { margin-top: 12px; box-shadow: var(--shadow-sm); }

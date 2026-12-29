@@ -181,7 +181,7 @@ describe("Owner controls", () => {
     await env.DB.prepare("INSERT INTO lucky_codes (code, created_at) VALUES ('OLDCODE1', 1)").run(); // won before devices were kept
     const { codes } = await call("/api/admin/state", { auth: boss });
     assert.deepStrictEqual(codes.map((c) => [c.code, c.device]), [[code, "iPhone"], ["OLDCODE1", ""]]);
-    assert.deepStrictEqual(Object.keys(codes[0]).sort(), ["claimed", "code", "created_at", "device"]);
+    assert.deepStrictEqual(Object.keys(codes[0]).sort(), ["claimed", "code", "created_at", "device", "name"]);
     for (const [device, says] of Object.entries({
       Chromebook: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
       "Windows PC": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
@@ -191,6 +191,24 @@ describe("Owner controls", () => {
       "Android tablet": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
       "Unknown device": ""
     })) assert.strictEqual(deviceOf(says), device);
+  });
+
+  it("take a winner's name once, and keep it scrambled", async () => {
+    await call("/api/admin/odds", { auth: boss, body: { percent: 100 } });
+    const { code } = await call("/api/lucky", { method: "POST" });
+    const give = (name, to = code) => call("/api/lucky/name", { body: { code: to, name } });
+    const listed = async () => (await call("/api/admin/state", { auth: boss })).codes[0].name;
+    for (const bad of ["", " ", "A", "12345", "<b>Sam</b>", "x".repeat(41), null, { a: 1 }]) {
+      assert.strictEqual((await give(bad)).status, 400, JSON.stringify(bad));
+    }
+    assert.strictEqual(await listed(), "");
+    assert.strictEqual((await give("Sam R", "FAKE1234")).status, 404);
+    assert.strictEqual((await call("/api/lucky/name", { body: { name: "Sam R" } })).status, 404);
+    assert.strictEqual((await give("  Zoë   O'Neil-R. ")).name, "Zoë O'Neil-R.");
+    assert.strictEqual((await give("Zoë O'Neil-R.")).status, 200); // sent twice after a bad connection
+    assert.strictEqual((await give("Somebody Else")).status, 409);
+    assert.strictEqual(await listed(), "Zoë O'Neil-R.");
+    assert.doesNotMatch(JSON.stringify(env.DB.rows("SELECT * FROM lucky_codes")), /Neil/);
   });
 
   it("list only server-made codes, capped per network, and mark them claimed", async () => {

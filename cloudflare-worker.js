@@ -6,7 +6,7 @@ import { handleAccountRoute, upsertUser, findSession, endSessions } from "./acco
 import { networkKey, chatAllowed } from "./limits.js";
 import { askAI } from "./ai.js";
 import { play } from "./play.js";
-import { isOwner, isBanned, aiIsOff, luckyRoll, handleAdminRoute, moodPrompt, siteExtras, countVisit, gameAiIsOff } from "./admin.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, nameWinner, handleAdminRoute, moodPrompt, siteExtras, countVisit, gameAiIsOff } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -520,6 +520,22 @@ async function handleRequest(request, env, ctx) {
     }
     return new Response(JSON.stringify(result || { error: "No roll right now" }), {
       status: result ? 200 : 503,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+  }
+
+  // A winner gives their name to get their code
+  if (request.method === "POST" && pathname === "/api/lucky/name") {
+    let result = { status: 503, body: { error: "Could not save your name. Try again." } };
+    if (env.DB) {
+      try {
+        result = await nameWinner(env, (await readValidatedBody(request)) || {});
+      } catch (e) {
+        console.error("Could not name a winner", e);
+      }
+    }
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
       headers: { "Content-Type": "application/json", ...corsHeaders }
     });
   }

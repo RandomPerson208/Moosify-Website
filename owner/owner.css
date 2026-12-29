@@ -23,6 +23,7 @@
 .card li { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
 .card li.ticket { padding: 10px 12px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
 .ticket b { display: block; font-size: 1.15rem; letter-spacing: .1em; }
+.ticket strong { display: block; }
 .ticket small, li.none { color: var(--muted); }
 .ticket.used { border-style: dashed; opacity: .6; }
 .ticket.used b { text-decoration: line-through; }

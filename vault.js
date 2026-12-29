@@ -25,7 +25,15 @@ async function deriveKey(env, info, algorithm, usages) {
   );
 }
 
-const dataKey = (env) => deriveKey(env, "moosify-chat-v1", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]);
+// Working out the key is the slow part, and a list of names needs it once per name, so it is kept.
+let kept = {};
+async function dataKey(env) {
+  const secret = env.SESSION_SECRET;
+  if (!kept.key || kept.secret !== secret) {
+    kept = { secret, key: await deriveKey(env, "moosify-chat-v1", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]) };
+  }
+  return kept.key;
+}
 
 // Stands in for a user or product id: always the same for the same input, and not reversible.
 export async function scramble(env, value) {

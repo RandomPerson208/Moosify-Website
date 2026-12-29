@@ -7,6 +7,7 @@ export const LUCKY_ROLLS_PER_DAY = 40; // per network; a whole school can share 
 export const LUCKY_WINS_PER_DAY = 5;
 export const DEFAULT_ODDS = 10; // percent of visitors who win
 const MAX_ANNOUNCEMENT = 200;
+const MAX_NAME = 40;
 
 export const STORM_MINUTES = 10;
 export const GEESE_MINUTES = 10;
@@ -131,6 +132,19 @@ export async function luckyRoll(env, network, agent = "") {
   return { won: true, code };
 }
 
+// The page only shows a winner their code after this. The first name sticks, so a borrowed screenshot cannot be renamed.
+export async function nameWinner(env, { code, name: typed } = {}) {
+  const fail = (status, error) => ({ status, body: { error } });
+  const name = String(typed ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (name.length < 2 || name.length > MAX_NAME || !/^\p{L}[\p{L}\p{M} .'’-]*$/u.test(name)) return fail(400, "Type your name using letters only");
+  const read = () => env.DB.prepare("SELECT name FROM lucky_codes WHERE code = ?").bind(String(code)).first();
+  if (!(await read())) return fail(404, "This code is not valid anymore");
+  const context = `lucky:${code}`;
+  await env.DB.prepare("UPDATE lucky_codes SET name = ? WHERE code = ? AND name = ''").bind(await seal(env, context, name), code).run();
+  const kept = await open(env, context, (await read())?.name || "");
+  return kept === name ? { status: 200, body: { name } } : fail(409, "This code already has a name");
+}
+
 async function state(env) {
   const all = async (sql) => (await env.DB.prepare(sql).all()).results;
   const bans = [];
@@ -143,6 +157,8 @@ async function state(env) {
   const { results } = await env.DB.prepare(`SELECT who, used FROM chat_usage WHERE day = ? AND who IN (${counters.map(() => "?").join(", ")})`)
     .bind(today(), ...counters).all();
   const used = Object.fromEntries(results.map((row) => [row.who, row.used]));
+  const codes = await all("SELECT * FROM lucky_codes ORDER BY created_at DESC LIMIT 500");
+  for (const row of codes) row.name = row.name ? (await open(env, `lucky:${row.code}`, row.name)) || "Unreadable name" : "";
   return {
     aiOff: !!settings.ai_off,
     gamesAiOff: !!settings.games_ai_off,
@@ -157,7 +173,7 @@ async function state(env) {
     mood: moodOf(settings),
     court: extras.court,
     games: GAMES.map((game) => ({ game, closed: extras.closedGames.includes(game), visits: used[`play:${game}`] || 0 })),
-    codes: await all("SELECT * FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
+    codes,
     bans
   };
 }

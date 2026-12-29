@@ -70,19 +70,22 @@
 
     const wanted = $("[data-search]").value.trim().toUpperCase();
     const match = state.codes.find((c) => c.code === wanted);
-    $("[data-result]").classList.toggle("bad", !match || !!match.claimed);
-    $("[data-result]").textContent = !wanted ? "" : !match ? "Not a real code." : match.claimed ? "Already redeemed." : "Valid.";
+    $("[data-result]").classList.toggle("bad", !match || !!match.claimed || !match.name);
+    $("[data-result]").textContent = !wanted ? "" : !match ? "Not a real code." : match.claimed ? "Already redeemed."
+      : match.name ? `Valid. It belongs to ${match.name}.` : "Real, but no name yet.";
 
     const list = (used) => state.codes.filter((c) => !!c.claimed === used && c.code.includes(wanted)).map((c) => {
       const item = used ? row("") : row("", "Redeem", () => {
-        if (confirm(`Redeem code ${c.code}? This cannot be undone.`)) call("claim", { code: c.code });
+        if (confirm(`Redeem code ${c.code}${c.name ? ` for ${c.name}` : ""}? This cannot be undone.`)) call("claim", { code: c.code });
       });
       const code = document.createElement("b");
+      const name = document.createElement("strong");
       const when = document.createElement("small");
       code.textContent = c.code;
+      name.textContent = c.name || "No name yet";
       const time = new Date(c.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       when.textContent = `${time}${c.device ? ` · ${c.device}` : ""}`;
-      item.firstChild.append(code, when);
+      item.firstChild.append(code, name, when);
       item.className = used ? "ticket used" : "ticket";
       return item;
     });
