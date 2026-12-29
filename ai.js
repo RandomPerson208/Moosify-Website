@@ -5,6 +5,8 @@ const SERVICES = [
   { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.1-8b-instant", key: "GROQ_API_KEY" }
 ];
 
+const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"; // the one Cloudflare runs: very cheap, and answers in under a second
+
 const giveUpAfter = (ms, work) => {
   if (!ms) return work;
   let timer;
@@ -13,13 +15,13 @@ const giveUpAfter = (ms, work) => {
 };
 
 // Returns { reply, provider, attempts }. reply is "" when nobody answered; attempts says why, for the logs.
-// timeout is for each service, in milliseconds. 0 waits as long as it takes. model is the one Cloudflare runs.
-export async function askAI(env, messages, { maxTokens = 256, temperature = 0.7, timeout = 0, model = "@cf/meta/llama-3.1-8b-instruct-fast" } = {}) {
+// timeout is for each service, in milliseconds. 0 waits as long as it takes.
+export async function askAI(env, messages, { maxTokens = 256, temperature = 0.7, timeout = 0 } = {}) {
   const attempts = [];
 
   if (env.AI?.run) {
     try {
-      const data = await giveUpAfter(timeout, env.AI.run(model, { messages, max_tokens: maxTokens, temperature }));
+      const data = await giveUpAfter(timeout, env.AI.run(MODEL, { messages, max_tokens: maxTokens, temperature }));
       const reply = data?.response || data?.choices?.[0]?.message?.content || data?.result?.response || "";
       if (reply) return { reply: reply.trim(), provider: "Cloudflare Workers AI", attempts };
       attempts.push("Workers AI:empty-reply");

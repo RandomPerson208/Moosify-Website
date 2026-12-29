@@ -1,9 +1,6 @@
 // Moosy's Playroom: what the AI is asked in each game, and what is allowed back out.
 // The games never depend on this. Whenever the answer is missing or not OK, the page uses its written jokes.
 
-// The funniest of the ones tried. Each answer costs about 13 to 24 of Cloudflare's 10,000 free units a day (see limits.js).
-const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
-
 const RULES = `You write jokes for Moosy's Playroom, a silly website run by a stuffed moose. Kids play here.
 
 Style: completely unhinged, said with a straight face. Report impossible things as if they were boring facts. Short, plain sentences. No puns, no emojis, no big words, no explaining the joke, no lesson at the end.
@@ -75,7 +72,9 @@ function excuses({ it }) {
 
 // The rock is full of itself, never cold to its owner. Anything like this gets a written joke instead.
 const GLOOMY = /\b(sad|lonely|alone|bored|boring|miserable|hopeless|hates?|pathetic|worthless|pointless|disappoint\w*|tolerat\w*|tired of|sick of|made of dirt|ignor(es|ing) you|nobody (likes|cares|asked)|(doesn't|does not|didn't) (care about|like|love|want|need|miss) (you|this|that))\b/i;
-const ROCK = (words, mood) => `A pet rock with a huge ego and a ridiculous secret life. It never talks or moves, but it is sure it is famous and in charge. It thinks its owner is great. It is never cold, bored, gloomy or mean.\nMood: ${mood}\nThe owner says: ${said(words)}\nWhat does the rock do about exactly that? One or two short sentences.`;
+const ROCK_IS = `Today's jokes are about a pet rock with a huge ego and a ridiculous secret life. It never talks or moves, but it is sure it is famous and in charge. It thinks its owner is great. It is never cold, bored, gloomy or mean.
+Say what the rock does about exactly what the owner said, in one or two short sentences.`;
+const ROCK = (words, mood) => `Mood: ${mood}\nThe owner says: ${said(words)}`;
 const ROCKS = [
   [ROCK("I love you", "Smug"), "It loves you too. It had shirts made. They only come in extra small."],
   [ROCK("do you like pizza", "Famous"), "It invented pizza. It was going for a wheel."],
@@ -88,6 +87,7 @@ const ROCKS = [
 function rock({ words, mood }) {
   return {
     maxTokens: 60,
+    about: ROCK_IS,
     examples: ROCKS,
     prompt: ROCK(words, mood),
     read: (reply) => {
@@ -182,11 +182,11 @@ export async function play(body, ask, allowed = async () => true) {
   if (!(await allowed())) return { status: 429, body: { error: "The AI needs a break. Try again later." } };
   const { reply, attempts } = await ask(
     [
-      { role: "system", content: RULES },
+      { role: "system", content: game.about ? `${RULES}\n\n${game.about}` : RULES },
       ...game.examples.flatMap(([sent, answer]) => [{ role: "user", content: sent }, { role: "assistant", content: answer }]),
       { role: "user", content: game.prompt }
     ],
-    { maxTokens: game.maxTokens, temperature: 1, timeout: 5000, model: MODEL }
+    { maxTokens: game.maxTokens, temperature: 0.8, timeout: 3500 }
   );
   if (!reply) {
     console.error("No AI answered the playroom", attempts.join(", "));

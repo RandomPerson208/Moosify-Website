@@ -3,7 +3,7 @@
 export const CHAT_PER_DAY_PER_NETWORK = 80;
 export const CHAT_PER_DAY_TOTAL = 3000;
 // The playroom's AI is counted apart from chat, so playing games never uses up Moosy.
-// 400 is about 6,000 of the 10,000 units Cloudflare gives away each day. Chat needs the rest.
+// A joke costs 3 to 6 of the 10,000 units Cloudflare gives away each day, so 400 is about 1,600.
 export const PLAY_PER_DAY_PER_NETWORK = 100; // a whole school can share one network
 export const PLAY_PER_DAY_TOTAL = 400;
 
