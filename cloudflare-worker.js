@@ -505,12 +505,15 @@ async function handleRequest(request, env, ctx) {
     );
   }
 
-  // Lucky moose: public, one roll per browser (the page remembers the answer)
+  // Lucky moose: public, one roll per browser (the page remembers the answer).
+  // Only on the real site: Vercel photographs its own copy after every push, and that was winning codes.
   if (request.method === "POST" && pathname === "/api/lucky") {
     let result = null;
-    if (env.DB) {
+    const agent = request.headers.get("User-Agent") || "";
+    const robot = /(?<!cu)bot|crawl|spider|headless|screenshot|lighthouse/i.test(agent); // Cubot is a phone
+    if (env.DB && !robot && request.headers.get("Origin") === PRODUCTION_ORIGIN) {
       try {
-        result = await luckyRoll(env, ip);
+        result = await luckyRoll(env, ip, agent);
       } catch (e) {
         console.error("Lucky roll failed", e);
       }

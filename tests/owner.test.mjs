@@ -2,7 +2,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 import { createHmac } from "node:crypto";
 import worker from "../cloudflare-worker.js";
-import { LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY, STORM_MINUTES, GEESE_MINUTES, VISITS_COUNTED, gameAiIsOff } from "../admin.js";
+import { deviceOf, LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY, STORM_MINUTES, GEESE_MINUTES, VISITS_COUNTED, gameAiIsOff } from "../admin.js";
 import { upsertUser } from "../accounts.js";
 import { createFakeD1 } from "./helpers/d1.mjs";
 
@@ -17,11 +17,11 @@ async function signIn(sub, email) {
   return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
 }
 
-async function call(path, { auth, body, ip, method } = {}) {
+async function call(path, { auth, body, ip, method, origin = "https://moosify.pizzamonster.org", agent = "Mozilla/5.0" } = {}) {
   ips += 1;
   const response = await worker.fetch(new Request(`https://api.example.com${path}`, {
     method: method || (body ? "POST" : "GET"),
-    headers: { "cf-connecting-ip": ip || `10.8.${Math.floor(ips / 250)}.${ips % 250}`, ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
+    headers: { Origin: origin, "User-Agent": agent, "cf-connecting-ip": ip || `10.8.${Math.floor(ips / 250)}.${ips % 250}`, ...(auth ? { Authorization: `Bearer ${auth}` } : {}) },
     body: body ? JSON.stringify(body) : undefined
   }), env, {});
   return { status: response.status, ...(await response.json()) };
@@ -163,6 +163,34 @@ describe("Owner controls", () => {
     await call("/api/admin/odds", { auth: boss, body: { percent: 100 } });
     assert.strictEqual((await call("/api/lucky", { method: "POST" })).won, true);
     assert.strictEqual((await call("/api/admin/odds", { auth: boss, body: { percent: 101 } })).status, 400);
+  });
+
+  it("never give a lucky code to a robot or a copy of the site", async () => {
+    await call("/api/admin/odds", { auth: boss, body: { percent: 100 } });
+    for (const visitor of [{ origin: "https://moosify-website-abc.vercel.app" }, { origin: "" }, { agent: "vercel-screenshot/1.0" }, { agent: "Mozilla/5.0 (compatible; Googlebot/2.1)" }, { agent: "Mozilla/5.0 HeadlessChrome/130.0" }]) {
+      assert.strictEqual((await call("/api/lucky", { method: "POST", ...visitor })).status, 503, JSON.stringify(visitor));
+    }
+    assert.deepStrictEqual((await call("/api/admin/state", { auth: boss })).codes, []);
+    assert.strictEqual((await call("/api/lucky", { method: "POST" })).won, true);
+  });
+
+  it("show what kind of device won a code, and nothing else about it", async () => {
+    await call("/api/admin/odds", { auth: boss, body: { percent: 100 } });
+    const agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+    const { code } = await call("/api/lucky", { method: "POST", agent });
+    await env.DB.prepare("INSERT INTO lucky_codes (code, created_at) VALUES ('OLDCODE1', 1)").run(); // won before devices were kept
+    const { codes } = await call("/api/admin/state", { auth: boss });
+    assert.deepStrictEqual(codes.map((c) => [c.code, c.device]), [[code, "iPhone"], ["OLDCODE1", ""]]);
+    assert.deepStrictEqual(Object.keys(codes[0]).sort(), ["claimed", "code", "created_at", "device"]);
+    for (const [device, says] of Object.entries({
+      Chromebook: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+      "Windows PC": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+      Mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+      "Mac or iPad": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+      "Android phone": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+      "Android tablet": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+      "Unknown device": ""
+    })) assert.strictEqual(deviceOf(says), device);
   });
 
   it("list only server-made codes, capped per network, and mark them claimed", async () => {

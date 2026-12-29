@@ -80,7 +80,8 @@
       const code = document.createElement("b");
       const when = document.createElement("small");
       code.textContent = c.code;
-      when.textContent = `Won ${new Date(c.created_at).toLocaleDateString()}`;
+      const time = new Date(c.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      when.textContent = `${time}${c.device ? ` · ${c.device}` : ""}`;
       item.firstChild.append(code, when);
       item.className = used ? "ticket used" : "ticket";
       return item;

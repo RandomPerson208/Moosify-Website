@@ -104,8 +104,21 @@ export async function aiIsOff(env) {
   }
 }
 
+// The kind of device, from what the browser says about itself. Only the kind is kept.
+export function deviceOf(agent) {
+  if (/Claude|Electron/i.test(agent)) return "Claude app";
+  if (/iPhone|iPod/.test(agent)) return "iPhone";
+  if (/iPad/.test(agent)) return "iPad";
+  if (/CrOS/.test(agent)) return "Chromebook";
+  if (/Android/.test(agent)) return /Mobile/.test(agent) ? "Android phone" : "Android tablet";
+  if (/Windows/.test(agent)) return "Windows PC";
+  if (/Macintosh/.test(agent)) return /Chrome\/|Firefox\//.test(agent) ? "Mac" : "Mac or iPad"; // Safari on an iPad says it is a Mac
+  if (/Linux/.test(agent)) return "Linux computer";
+  return "Unknown device";
+}
+
 // The server rolls and remembers winners, so only codes listed here are real.
-export async function luckyRoll(env, network) {
+export async function luckyRoll(env, network, agent = "") {
   const odds = await readOdds(env);
   if (odds === 0) return null; // paused: the browser asks again another day, so nobody is marked a loser
   const day = today();
@@ -114,7 +127,7 @@ export async function luckyRoll(env, network) {
   if (!(await take(env, day, `roll:${who}`, LUCKY_ROLLS_PER_DAY))) return null;
   if (Math.random() * 100 >= odds || !(await take(env, day, `win:${who}`, LUCKY_WINS_PER_DAY))) return { won: false };
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
-  await env.DB.prepare("INSERT INTO lucky_codes (code, created_at) VALUES (?, ?)").bind(code, Date.now()).run();
+  await env.DB.prepare("INSERT INTO lucky_codes (code, created_at, device) VALUES (?, ?, ?)").bind(code, Date.now(), deviceOf(agent)).run();
   return { won: true, code };
 }
 
@@ -144,7 +157,7 @@ async function state(env) {
     mood: moodOf(settings),
     court: extras.court,
     games: GAMES.map((game) => ({ game, closed: extras.closedGames.includes(game), visits: used[`play:${game}`] || 0 })),
-    codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
+    codes: await all("SELECT * FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
     bans
   };
 }
