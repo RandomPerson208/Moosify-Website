@@ -9,7 +9,7 @@ html.winter .site-header { overflow: visible; }
   filter: drop-shadow(0 2px 0 var(--ink)); }
 .w-icicle:nth-child(3n) { height: 30px; } .w-icicle:nth-child(4n+1) { height: 16px; }
 .w-icicle:hover { transform: scaleY(1.15); }
-.w-icicle.fall { animation: w-fall .8s ease-in forwards; }
+.w-icicle.fall { pointer-events: none; animation: w-fall .8s ease-in forwards; } /* a fallen one is invisible, so it must not catch clicks */
 @keyframes w-fall { to { transform: translateY(500px) rotate(25deg); opacity: 0; } }
 /* the announcement sits right below, so its text starts under the icicles, lights and bell */
 html.winter .announce { padding-top: 48px; }
@@ -91,4 +91,5 @@ html.winter .route-page .modal-head h2, html.winter .lab-page-head h1 { color: v
 .w-burst { position: fixed; width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); pointer-events: none; z-index: 99; }
 html.w-snowmoose img[src$="moosy-ceo-cutout.png"] { filter: grayscale(1) brightness(2.1) contrast(.8) drop-shadow(0 0 1px #2b1d14) drop-shadow(0 0 5px #9fd0ea); }
 html.w-blizzard .hero-card, html.w-blizzard .w-band { animation: w-shake .25s infinite; }
+.w-toast, .w-eggs { pointer-events: none; } /* only for reading */
 @keyframes w-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }

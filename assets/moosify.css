@@ -1414,7 +1414,7 @@ main {
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 980px) {
   .nav {
     min-height: auto;
     padding: 12px 0;
@@ -1727,5 +1727,8 @@ a.is-closed::after { content: "Closed"; position: absolute; top: 14px; right: 14
 @media (max-width: 680px) { #playroom .section-head .button { margin-top: 16px; } }
 /* make room for the Playroom link next to a long signed-in email */
 .brand { flex: none; }
-@media (min-width: 1081px) { .nav-link .button-label { max-width: 17ch; } }
+@media (min-width: 981px) { .nav-link .button-label { max-width: 17ch; } }
+@media (min-width: 981px) and (max-width: 1080px) { .nav-link[data-action="logout"] .button-label { max-width: 8ch; } }
 @media (max-width: 1240px) { .brand-title span { display: none; } }
+/* lifts the headline closer to the top while it sits beside the tall card */
+@media (min-width: 921px) { .hero-copy { margin-bottom: 160px; } }
