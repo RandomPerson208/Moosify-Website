@@ -2,7 +2,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert";
 import { createHmac } from "node:crypto";
 import worker from "../cloudflare-worker.js";
-import { LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY, STORM_MINUTES } from "../admin.js";
+import { LUCKY_WINS_PER_DAY, LUCKY_ROLLS_PER_DAY, STORM_MINUTES, GEESE_MINUTES, VISITS_COUNTED, gameAiIsOff } from "../admin.js";
 import { upsertUser } from "../accounts.js";
 import { createFakeD1 } from "./helpers/d1.mjs";
 
@@ -80,6 +80,69 @@ describe("Owner controls", () => {
     assert.strictEqual((await call("/api/admin/state", { auth: boss })).storm, true);
     await call("/api/admin/storm", { auth: boss, body: { on: false } });
     assert.strictEqual((await call("/api/auth-status")).stormLeft, 0);
+  });
+
+  it("send and call off the geese", async () => {
+    assert.strictEqual((await call("/api/admin/geese", { auth: kid, body: { on: true } })).status, 403);
+    assert.strictEqual((await call("/api/admin/geese", { auth: boss, body: { on: true } })).geese, true);
+    const { geeseLeft } = await call("/api/auth-status");
+    assert.ok(geeseLeft > 0 && geeseLeft <= GEESE_MINUTES * 60_000, String(geeseLeft));
+    await call("/api/admin/geese", { auth: boss, body: { on: false } });
+    assert.strictEqual((await call("/api/auth-status")).geeseLeft, 0);
+  });
+
+  it("close and open playroom games", async () => {
+    assert.strictEqual((await call("/api/admin/games", { auth: kid, body: { closed: ["button"] } })).status, 403);
+    assert.deepStrictEqual((await call("/api/auth-status")).closedGames, []);
+    const { games } = await call("/api/admin/games", { auth: boss, body: { closed: ["button", "excuses", "button"] } });
+    assert.deepStrictEqual(games.filter((g) => g.closed).map((g) => g.game), ["excuses", "button"]);
+    assert.deepStrictEqual((await call("/api/auth-status")).closedGames, ["excuses", "button"]);
+    assert.strictEqual(await gameAiIsOff(env, "button"), true);
+    assert.strictEqual(await gameAiIsOff(env, "courtroom"), false);
+    for (const closed of ["button", ["checkout"], undefined]) {
+      assert.strictEqual((await call("/api/admin/games", { auth: boss, body: { closed } })).status, 400);
+    }
+    await call("/api/admin/games", { auth: boss, body: { closed: [] } });
+    assert.deepStrictEqual((await call("/api/auth-status")).closedGames, []);
+  });
+
+  it("count visits to each game, up to a daily cap", async () => {
+    for (const game of ["button", "button", "pet-rock", "checkout", "all"]) await call(`/api/auth-status?game=${game}`);
+    await call("/api/auth-status");
+    const visits = async () => Object.fromEntries((await call("/api/admin/state", { auth: boss })).games.map((g) => [g.game, g.visits]));
+    assert.deepStrictEqual(await visits(), { excuses: 0, courtroom: 0, "pet-rock": 1, button: 2 });
+    assert.deepStrictEqual(env.DB.rows("SELECT who FROM chat_usage ORDER BY who").map((r) => r.who), ["play:button", "play:pet-rock"]);
+    await env.DB.prepare("UPDATE chat_usage SET used = ? WHERE who = 'play:button'").bind(VISITS_COUNTED).run();
+    await call("/api/auth-status?game=button");
+    assert.strictEqual((await visits()).button, VISITS_COUNTED);
+  });
+
+  it("turn the AI off in the games only, or everywhere", async () => {
+    await call("/api/admin/games-ai", { auth: boss, body: { off: true } });
+    assert.strictEqual(await gameAiIsOff(env, "excuses"), true);
+    assert.strictEqual((await chat()).reply, "from the AI");
+    await call("/api/admin/games-ai", { auth: boss, body: { off: false } });
+    assert.strictEqual(await gameAiIsOff(env, "excuses"), false);
+    await call("/api/admin/ai", { auth: boss, body: { off: true } });
+    assert.strictEqual(await gameAiIsOff(env, "excuses"), true);
+    assert.strictEqual(await gameAiIsOff({ DB: { prepare() { throw new Error("down"); } } }, "excuses"), true);
+  });
+
+  it("show how much AI was used today", async () => {
+    await chat();
+    const { chatUsed, chatLimit, playUsed, playLimit } = await call("/api/admin/state", { auth: boss });
+    assert.deepStrictEqual([chatUsed, playUsed], [1, 0]);
+    assert.ok(chatLimit > 0 && playLimit > 0);
+  });
+
+  it("rig the court", async () => {
+    assert.strictEqual((await call("/api/auth-status")).court, "fair");
+    for (const winner of ["one", "two", "goose", "fair"]) {
+      assert.strictEqual((await call("/api/admin/court", { auth: boss, body: { winner } })).court, winner);
+      assert.strictEqual((await call("/api/auth-status")).court, winner);
+    }
+    assert.strictEqual((await call("/api/admin/court", { auth: boss, body: { winner: "me" } })).status, 400);
+    assert.strictEqual((await call("/api/admin/court", { auth: kid, body: { winner: "one" } })).status, 403);
   });
 
   it("set Moosy's mood in the system prompt", async () => {

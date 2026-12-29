@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Fraunces:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha256-NBFpKCDLjUdUP2lJaqJf1gOjWPRJgEb0HFCKWjNCIQ4=" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/assets/moosify.css?v=7">
+  <link rel="stylesheet" href="/assets/moosify.css?v=8">
 </head>
 <body>
   <header class="site-header">
@@ -57,6 +57,7 @@
             <a href="/products/" data-nav-section="products"><i class="icon" data-lucide="list"></i>All products</a>
           </div>
         </div>
+        <a class="nav-link" href="/playroom/" data-nav-section="playroom">Playroom</a>
         <a class="nav-link" href="/mobile-lab/" data-nav-section="mobile-lab">OPhone Lab</a>
         <a class="nav-link" href="/chat/" data-nav-section="chat">Moosy Chat</a>
         <a class="nav-link" href="/login/" data-nav-section="login"><i class="icon" data-lucide="user"></i><span class="button-label">Login</span></a>
@@ -126,6 +127,19 @@
               <span class="learn-more">Compare plans <i class="icon" data-lucide="arrow-right"></i></span>
             </span>
           </a>
+        </div>
+      </section>
+
+      <section id="playroom" class="section" aria-labelledby="playroom-title">
+        <div class="section-head">
+          <h2 id="playroom-title" class="brand-font">Moosy's Playroom</h2>
+          <a class="button orange" href="/playroom/"><i class="icon" data-lucide="dices"></i>Go play</a>
+        </div>
+        <div class="play-strip">
+          <a href="/playroom/excuses/"><img src="/assets/playroom/excuses.svg" alt=""><span>Department of Excuses</span></a>
+          <a href="/playroom/courtroom/"><img src="/assets/playroom/courtroom.svg" alt=""><span>Tiny Courtroom</span></a>
+          <a href="/playroom/pet-rock/"><img src="/assets/playroom/pet-rock.svg" alt=""><span>Pet Rock</span></a>
+          <a href="/playroom/button/"><img src="/assets/playroom/button.svg" alt=""><span>Button of Regret</span></a>
         </div>
       </section>
 
@@ -340,6 +354,6 @@
       googleClientId: "__GOOGLE_CLIENT_ID_PLACEHOLDER__"
     };
   </script>
-  <script src="/assets/moosify.js?v=10"></script>
+  <script src="/assets/moosify.js?v=11"></script>
   </body>
 </html>

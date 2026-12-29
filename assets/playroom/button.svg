@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="A big orange button with a sign saying no" stroke="#2b1d14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect width="900" height="506" fill="#ffd9b3" stroke="none"/>
+<path d="M-10 366H910V520H-10Z" fill="#cdeedd"/><path d="M0 396H900" stroke="#fffaf0" stroke-width="5" stroke-dasharray="16 13"/>
+<path d="M196 330V414C196 456 300 484 420 484C540 484 644 456 644 414V330Z" fill="#6b4226"/><ellipse cx="420" cy="330" rx="224" ry="72" fill="#8a5a36"/>
+<path d="M252 236V320C252 356 326 384 420 384C514 384 588 356 588 320V236Z" fill="#c9620f"/><ellipse cx="420" cy="232" rx="168" ry="62" fill="#f07d1f"/><path d="M300 222C322 196 366 186 408 186" fill="none" stroke="#fffaf0" stroke-width="9"/>
+<path d="M752 230V440" stroke-width="24"/><path d="M752 230V440" stroke="#b9783f" stroke-width="12"/>
+<g transform="rotate(5 752 170)"><rect x="652" y="98" width="200" height="134" rx="8" fill="#fff"/><text x="752" y="196" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="900" font-size="88" fill="#c13b3f" stroke="none">NO</text></g>
+</svg>

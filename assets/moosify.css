@@ -1696,3 +1696,36 @@ main {
 .storm i { position: absolute; top: -16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #9db8d2; animation: storm-fall linear infinite; }
 @keyframes storm-fall { to { transform: translate(18vw, calc(100vh + 32px)); } }
 @media (prefers-reduced-motion: reduce) { .storm { display: none; } }
+
+/* the owner's goose invasion */
+.geese { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.geese i { position: absolute; left: 0; font-style: normal; animation: goose-walk linear infinite; }
+.geese img { display: block; width: 100%; transform-origin: 50% 100%; animation: goose-waddle .5s ease-in-out infinite alternate; }
+.geese b { position: absolute; left: 88%; bottom: 96%; padding: 2px 10px; font-size: .85rem; background: var(--panel); border: 2px solid var(--ink); border-radius: 12px 12px 12px 2px; }
+@keyframes goose-walk { from { transform: translateX(-140px); } to { transform: translateX(calc(100vw + 40px)); } }
+@keyframes goose-waddle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .geese i { left: var(--spot); animation: none; } .geese img { animation: none; } }
+
+/* playroom games the owner has closed */
+a.is-closed { position: relative; }
+a.is-closed img { filter: grayscale(1); opacity: .55; }
+a.is-closed::after { content: "Closed"; position: absolute; top: 14px; right: 14px; padding: 4px 14px; font-weight: 800; color: #a12d31; background: var(--panel); border: 3px double currentColor; border-radius: 8px; rotate: 5deg; }
+[data-view="playroom"].is-closed > :not(:first-child, .route-heading, .closed-sign) { display: none !important; }
+.closed-sign { width: fit-content; margin: 0 auto; padding: 28px 48px; text-align: center; background: var(--panel); border: 2px solid var(--ink); border-radius: 28px 10px 28px 10px; box-shadow: var(--shadow); rotate: -1.5deg; }
+.closed-sign img { width: 110px; margin: 0 auto; }
+.closed-sign h2 { margin: 8px 0 4px; font-size: 2.2rem; }
+.closed-sign p { margin: 0; font-weight: 700; }
+
+/* Moosy's Playroom on the homepage */
+.play-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.play-strip a { overflow: hidden; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 18px 6px 18px 6px; box-shadow: var(--shadow-sm); font-weight: 800; text-decoration: none; transition: transform 140ms ease, box-shadow 140ms ease; }
+.play-strip a:hover, .play-strip a:focus-visible { transform: translate(-2px, -2px) rotate(-.6deg); box-shadow: var(--shadow); }
+.play-strip a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.play-strip img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 2px solid var(--ink); }
+.play-strip span { display: block; padding: 12px 14px; }
+@media (max-width: 920px) { .play-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { #playroom .section-head .button { margin-top: 16px; } }
+/* make room for the Playroom link next to a long signed-in email */
+.brand { flex: none; }
+@media (min-width: 1081px) { .nav-link .button-label { max-width: 17ch; } }
+@media (max-width: 1240px) { .brand-title span { display: none; } }

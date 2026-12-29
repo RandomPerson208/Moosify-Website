@@ -55,7 +55,8 @@ describe("Static site build (Vercel)", () => {
     for (const file of [
       "index.html", "404.html", "google0dc127fce4c14c1e.html", "assets/moosify.js", "assets/moosify.css",
       "login/index.html", "chat/index.html", "cart/index.html", "checkout/index.html", "products/index.html",
-      "shop/index.html", "features/index.html", "mobile-lab/index.html", "shop/phones/index.html"
+      "shop/index.html", "features/index.html", "mobile-lab/index.html", "shop/phones/index.html",
+      "playroom/index.html", "playroom/excuses/index.html", "playroom/courtroom/index.html", "playroom/pet-rock/index.html", "playroom/button/index.html"
     ]) {
       assert.ok(existsSync(join(out, file)), file);
     }

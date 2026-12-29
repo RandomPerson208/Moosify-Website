@@ -4,7 +4,9 @@
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
 import { handleAccountRoute, upsertUser, findSession, endSessions } from "./accounts.js";
 import { networkKey, chatAllowed } from "./limits.js";
-import { isOwner, isBanned, aiIsOff, luckyRoll, announcement, handleAdminRoute, moodPrompt, stormLeft } from "./admin.js";
+import { askAI } from "./ai.js";
+import { play } from "./play.js";
+import { isOwner, isBanned, aiIsOff, luckyRoll, handleAdminRoute, moodPrompt, siteExtras, countVisit, gameAiIsOff } from "./admin.js";
 
 const PRODUCTION_ORIGIN = "https://moosify.pizzamonster.org";
 
@@ -421,6 +423,7 @@ async function handleRequest(request, env, ctx) {
   // ---------------------------------------------------------------------
   if (request.method === "GET" && pathname === "/api/auth-status") {
     const user = await getAuthenticatedUser(request, env);
+    await countVisit(env, url.searchParams.get("game")); // a playroom page says which game it is
     // Renew a session that is more than a day old, so regular visitors stay signed in
     let renewed = null;
     if (user && typeof user.iat === "number" && Date.now() / 1000 - user.iat > SESSION_RENEW_AFTER_SECONDS) {
@@ -432,8 +435,7 @@ async function handleRequest(request, env, ctx) {
         user: user ? { email: user.email, name: user.name } : null,
         ...(isOwner(env, user) ? { owner: true } : {}),
         persistence: !!env.DB,
-        announcement: await announcement(env),
-        stormLeft: await stormLeft(env),
+        ...(await siteExtras(env)),
         ...(renewed ? { token: renewed, expiresIn: SESSION_TTL_SECONDS } : {})
       }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
@@ -562,7 +564,8 @@ async function handleRequest(request, env, ctx) {
   }
 
   const isChatRoute = pathname === "/api/moosy" || !pathname.startsWith("/api/");
-  if (!isChatRoute || String(env.CHAT_REQUIRES_LOGIN || "").trim().toLowerCase() === "true") {
+  const isPlayRoute = pathname === "/api/play"; // the playroom's AI, public whenever chat is
+  if (!(isChatRoute || isPlayRoute) || String(env.CHAT_REQUIRES_LOGIN || "").trim().toLowerCase() === "true") {
     const authResult = await requireAuth(request, env, corsHeaders);
     if (authResult) {
       return authResult;
@@ -589,6 +592,27 @@ async function handleRequest(request, env, ctx) {
         headers: { "Content-Type": "application/json", ...corsHeaders }
       });
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // Moosy's Playroom – the games use their written jokes whenever this says no
+  // ---------------------------------------------------------------------
+  if (isPlayRoute && request.method === "POST") {
+    const answer = (status, body) => new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
+    const player = await getAuthenticatedUser(request, env, { allowBanned: true });
+    if (player && (await isBanned(env, player.email))) return answer(403, { error: "This account is banned" });
+    let body;
+    try {
+      body = await readValidatedBody(request);
+    } catch (e) {
+      return answer(400, { error: e.message });
+    }
+    if (env.CHAT_STATUS === "down" || (await gameAiIsOff(env, body?.game))) return answer(200, { off: true });
+    const result = await play(body, (messages, options) => askAI(env, messages, options), () => chatAllowed(env, ip, "games"));
+    return answer(result.status, result.body);
   }
 
   // ---------------------------------------------------------------------
@@ -661,100 +685,16 @@ async function handleRequest(request, env, ctx) {
   if (earlier) messages.push({ role: "user", content: earlier });
   messages.push({ role: "user", content: userMessage });
 
-  const providers = [
-    {
-      name: "Cerebras",
-      url: "https://api.cerebras.ai/v1/chat/completions",
-      model: "qwen-3.8-27b",
-      key: env.CEREBRAS_API_KEY
-    },
-    {
-      name: "Groq",
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      model: "llama-3.1-8b-instant",
-      key: env.GROQ_API_KEY
-    },
-  ];
-  const providerAttempts = [];
-
-  if (env.AI?.run) {
-    try {
-      const data = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-        messages,
-        max_tokens: MAX_REPLY_TOKENS,
-        temperature: 0.7
-      });
-      const reply = data?.response
-        || data?.choices?.[0]?.message?.content
-        || data?.result?.response
-        || "";
-      if (reply) {
-        return new Response(JSON.stringify({ reply: reply.trim(), provider: "Cloudflare Workers AI" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-      providerAttempts.push("Workers AI:empty-reply");
-    } catch (e) {
-      providerAttempts.push("Workers AI:error");
-    }
-  } else {
-    providerAttempts.push("Workers AI:missing-binding");
-  }
-
-  for (const p of providers) {
-    if (!p.key) {
-      providerAttempts.push(`${p.name}:missing-key`);
-      continue;
-    }
-    try {
-      const body = {
-        model: p.model,
-        messages,
-        temperature: 0.7,
-        max_tokens: MAX_REPLY_TOKENS
-      };
-
-      const resp = await fetch(p.url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${p.key}`
-        },
-        body: JSON.stringify(body)
-      });
-
-      if (resp.status === 429) {
-        providerAttempts.push(`${p.name}:429`);
-        continue;
-      }
-      if (!resp.ok) {
-        providerAttempts.push(`${p.name}:${resp.status}`);
-        continue;
-      }
-
-      const data = await resp.json();
-      let reply = "";
-      if (data.choices && data.choices[0]) {
-        reply = data.choices[0].message?.content ?? data.choices[0].message ?? data.output_text ?? "";
-      } else if (data.output) {
-        reply = data.output;
-      }
-      if (reply) {
-        return new Response(JSON.stringify({ reply: reply.trim() }), {
-          status: 200,
-          headers: { "Content-Type": "application/json", ...corsHeaders }
-        });
-      }
-      providerAttempts.push(`${p.name}:empty-reply`);
-    } catch (e) {
-      providerAttempts.push(`${p.name}:network-error`);
-      continue;
-    }
+  const { reply, provider, attempts } = await askAI(env, messages, { maxTokens: MAX_REPLY_TOKENS });
+  if (reply) {
+    return new Response(JSON.stringify({ reply, ...(provider === "Cloudflare Workers AI" ? { provider } : {}) }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", ...corsHeaders }
+    });
   }
 
   const fallbackReply = "I’m here to help you with phones, donuts, flights, and cell plans. Ask me about any product or tell me what you’re looking for.";
-  console.error("No AI answered", providerAttempts.join(", ")); // for the logs, not the visitor
+  console.error("No AI answered", attempts.join(", ")); // for the logs, not the visitor
   return new Response(JSON.stringify({ reply: fallbackReply, fallback: true }), {
     status: 200,
     headers: { "Content-Type": "application/json", ...corsHeaders }

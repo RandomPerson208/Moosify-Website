@@ -3,6 +3,8 @@
   const $ = (s) => document.querySelector(s);
   const url = window.MOOSIFY_CONFIG?.apiUrl || "";
   const base = url.includes("PLACEHOLDER") ? "" : url.replace(/\/$/, "");
+  const GAMES = { excuses: "Department of Excuses", courtroom: "Tiny Courtroom", "pet-rock": "Pet Rock", button: "Button of Regret" };
+  const RULINGS = { fair: "The judge decides.", one: "Person 1 always wins.", two: "Person 2 always wins.", goose: "Everybody loses to the goose." };
   let state;
 
   async function call(path, body) {
@@ -57,6 +59,12 @@
 
   function draw() {
     $("[data-ai]").textContent = state.aiOff ? "Off for everyone" : "On";
+    $("[data-chat-used]").textContent = `${state.chatUsed.toLocaleString()} of ${state.chatLimit.toLocaleString()} chats today`;
+    $("[data-games-ai]").hidden = state.aiOff; // the main switch turns the games off too
+    $("[data-play]").textContent = state.gamesAiOff ? "Off in games" : "On in games";
+    $("[data-play]").classList.toggle("off", state.gamesAiOff);
+    $("[data-play-used]").textContent = `${state.playUsed.toLocaleString()} of ${state.playLimit.toLocaleString()} jokes today`;
+    $("[data-play-button]").textContent = state.gamesAiOff ? "Turn on in games" : "Turn off in games";
     $("[data-ai]").classList.toggle("off", state.aiOff);
     $("[data-ai-button]").textContent = state.aiOff ? "Turn AI on" : "Shut down AI";
 
@@ -81,6 +89,25 @@
     $("[data-codes]").replaceChildren(...(open.length ? open : [empty("None.")]));
     $("[data-used]").replaceChildren(...(done.length ? done : [empty("None.")]));
 
+    const shut = state.games.filter((g) => g.closed).map((g) => g.game);
+    $("[data-games]").replaceChildren(...state.games.map(({ game, closed, visits }) => {
+      const item = row("", closed ? "Open" : "Close", () => call("games", { closed: closed ? shut.filter((g) => g !== game) : [...shut, game] }));
+      const name = document.createElement("b");
+      const count = document.createElement("small");
+      name.textContent = GAMES[game];
+      count.textContent = `${closed ? "Closed · " : ""}${visits.toLocaleString()} visit${visits === 1 ? "" : "s"} today`;
+      item.firstChild.append(name, count);
+      item.className = closed ? "game shut" : "game";
+      item.querySelector("button").setAttribute("aria-label", `${closed ? "Open" : "Close"} ${GAMES[game]}`);
+      return item;
+    }));
+    const allShut = shut.length === state.games.length;
+    $("[data-games-button]").textContent = allShut ? "Open them all" : "Close them all";
+    $("[data-ruling]").textContent = RULINGS[state.court];
+    document.querySelectorAll("[data-court]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.court === state.court)));
+    $("[data-geese]").textContent = state.geese ? "Geese everywhere." : "No geese.";
+    $("[data-geese-button]").textContent = state.geese ? "Call off the geese" : "Send geese for 10 minutes";
+
     $("[data-storm]").textContent = state.storm ? "Snowing hard." : "Calm.";
     $("[data-storm-button]").textContent = state.storm ? "Stop the storm" : "Start a 10 minute storm";
     document.querySelectorAll("[data-mood]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mood === state.mood)));
@@ -94,7 +121,17 @@
   }
 
   $("[data-ai-button]").addEventListener("click", () => call("ai", { off: !state.aiOff }));
+  $("[data-play-button]").addEventListener("click", () => call("games-ai", { off: !state.gamesAiOff }));
+  $("[data-games-button]").addEventListener("click", () => {
+    const allShut = state.games.every((g) => g.closed);
+    call("games", { closed: allShut ? [] : state.games.map((g) => g.game) });
+  });
   $("[data-storm-button]").addEventListener("click", () => call("storm", { on: !state.storm }));
+  $("[data-geese-button]").addEventListener("click", () => call("geese", { on: !state.geese }));
+  document.querySelectorAll("[data-court]").forEach((b) => {
+    b.className = "button";
+    b.addEventListener("click", () => call("court", { winner: b.dataset.court }));
+  });
   document.querySelectorAll("[data-mood]").forEach((b) => {
     b.className = "button";
     b.addEventListener("click", () => call("mood", { mood: b.dataset.mood }));

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="An unimpressed rock on a leash" stroke="#2b1d14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect width="900" height="506" fill="#cdeefc" stroke="none"/>
+<path d="M-10 340C100 240 240 240 350 320C470 230 620 226 720 312C790 264 850 260 910 290V520H-10Z" fill="#cdeedd"/>
+<path d="M-10 396H910V520H-10Z" fill="#d9b98c"/><path d="M0 424H900" stroke="#fffaf0" stroke-width="5" stroke-dasharray="16 13"/>
+<path d="M600 330C690 330 760 240 910 150" fill="none" stroke="#c13b3f" stroke-width="11"/>
+<path d="M252 400C214 336 240 226 318 170C392 120 506 104 592 156C680 206 726 310 684 396C580 426 356 428 252 400Z" fill="#b9ab9b"/>
+<path d="M252 400C242 378 238 350 242 324C300 374 580 386 694 342C696 362 692 382 684 396C580 426 356 428 252 400Z" fill="#9c8d7d" stroke="none"/>
+<path d="M252 400C214 336 240 226 318 170C392 120 506 104 592 156C680 206 726 310 684 396C580 426 356 428 252 400Z" fill="none"/>
+<circle cx="392" cy="262" r="37" fill="#fffaf0"/><circle cx="540" cy="262" r="37" fill="#fffaf0"/><circle cx="392" cy="268" r="15" fill="#2b1d14" stroke="none"/><circle cx="540" cy="268" r="15" fill="#2b1d14" stroke="none"/>
+<path d="M354 256A38 38 0 0 1 430 256ZM502 256A38 38 0 0 1 578 256Z" fill="#a3947f"/><path d="M352 206H432M500 206H580" stroke-width="13"/><path d="M430 344H504" stroke-width="9"/>
+</svg>

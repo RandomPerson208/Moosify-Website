@@ -56,7 +56,8 @@ const chatView = document.querySelector('[data-view="chat"]');
 const productsView = document.querySelector('[data-view="products"]');
 const shopView = document.querySelector('[data-view="shop"]');
 const featuresView = document.querySelector('[data-view="features"]');
-const primaryViews = [homeView, detailView, chatView, productsView, shopView, featuresView];
+const playroomView = document.querySelector('[data-view="playroom"]'); // only on the playroom's own pages
+const primaryViews = [homeView, detailView, chatView, productsView, shopView, featuresView, playroomView];
 const detailTitle = document.querySelector('[data-detail-title]');
 const detailCopy = document.querySelector('[data-detail-copy]');
 const detailVisual = document.querySelector('[data-detail-visual]');
@@ -639,6 +640,11 @@ function updatePageIdentity(route) {
     "shop/donuts": "Ishaan's Donuts | Moosify",
     "shop/airlines": "Airlines | Moosify",
     "shop/cell-plans": "Cell Plans | Moosify",
+    playroom: "Moosy's Playroom | Moosify",
+    "playroom/excuses": "Department of Excuses | Moosify",
+    "playroom/courtroom": "Tiny Courtroom | Moosify",
+    "playroom/pet-rock": "Pet Rock | Moosify",
+    "playroom/button": "Button of Regret | Moosify"
   };
   document.title = titles[route] || "Moosify";
 
@@ -651,10 +657,16 @@ function updatePageIdentity(route) {
   }
 }
 
+// Which game this page is ("excuses", "button"...). Sent once, so the owner can see today's visits.
+const playroomGame = playroomView ? window.location.pathname.split("/")[2] || "" : "";
+let uncountedGame = playroomGame;
+
 async function updateNavAuthUI({ mergeGuest = false } = {}) {
   try {
     const sessionToken = getSessionToken();
-    const resp = await fetch(`${apiBase()}/api/auth-status`, {
+    const visit = uncountedGame ? `?game=${encodeURIComponent(uncountedGame)}` : "";
+    uncountedGame = "";
+    const resp = await fetch(`${apiBase()}/api/auth-status${visit}`, {
       credentials: "include",
       headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}
     });
@@ -677,6 +689,9 @@ async function updateNavAuthUI({ mergeGuest = false } = {}) {
     showOwnerMoose(data.owner === true);
     showAnnouncement(data.announcement);
     showStorm(data.stormLeft);
+    showGeese(data.geeseLeft);
+    showClosedGames(data.closedGames);
+    document.documentElement.dataset.court = data.court || "fair"; // the Tiny Courtroom reads this
     if (accountSync) {
       try {
         await loadAccountData({ mergeGuest });
@@ -722,6 +737,42 @@ function showStorm(left) {
   }
   document.body.append(storm);
   setTimeout(() => storm.remove(), left);
+}
+
+// The owner's goose invasion. It works like the storm.
+function showGeese(left) {
+  let geese = document.querySelector(".geese");
+  if (!(left > 0)) return geese?.remove();
+  if (geese) return;
+  geese = document.createElement("div");
+  geese.className = "geese";
+  geese.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 9; i++) {
+    const goose = document.createElement("i");
+    const time = 11 + Math.random() * 12;
+    goose.style.cssText = `--spot:${i * 11 + Math.random() * 5}vw;bottom:${Math.random() * 14}vh;width:${54 + Math.random() * 34}px;animation-duration:${time}s;animation-delay:${-(i + Math.random() * 0.6) / 9 * time}s`;
+    goose.innerHTML = `${i % 3 ? "" : "<b>Honk</b>"}<img src="/assets/playroom/goose.svg" alt="">`;
+    geese.append(goose);
+  }
+  document.body.append(geese);
+  setTimeout(() => geese.remove(), left);
+}
+
+// Games the owner has closed: a tag on their cards, and a sign where the game was.
+function showClosedGames(closed = []) {
+  document.querySelectorAll('.service-card[href^="/playroom/"], .play-strip a').forEach((card) => {
+    card.classList.toggle("is-closed", closed.includes(card.getAttribute("href").split("/")[2]));
+  });
+  if (!playroomGame) return;
+  const shut = closed.includes(playroomGame);
+  playroomView.classList.toggle("is-closed", shut);
+  playroomView.querySelector(".closed-sign")?.remove();
+  if (!shut) return;
+  const sign = document.createElement("div");
+  sign.className = "closed-sign";
+  sign.setAttribute("role", "status");
+  sign.innerHTML = '<img src="/assets/playroom/goose.svg" alt=""><h2 class="brand-font">Closed</h2><p>The goose has the keys.</p>';
+  playroomView.append(sign);
 }
 
 // Only the owner gets this: a golden moose at the bottom that opens the dashboard.
@@ -849,6 +900,13 @@ function showPath(path, replace = false) {
     closeModals();
     hidePrimaryViews();
     featuresView.hidden = false;
+    refreshIcons();
+    return;
+  }
+  if (playroomView && route.split("/")[0] === "playroom") {
+    closeModals();
+    hidePrimaryViews();
+    playroomView.hidden = false;
     refreshIcons();
     return;
   }

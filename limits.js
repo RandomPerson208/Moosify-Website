@@ -2,6 +2,10 @@
 
 export const CHAT_PER_DAY_PER_NETWORK = 80;
 export const CHAT_PER_DAY_TOTAL = 3000;
+// The playroom's AI is counted apart from chat, so playing games never uses up Moosy.
+// 400 is about 6,000 of the 10,000 units Cloudflare gives away each day. Chat needs the rest.
+export const PLAY_PER_DAY_PER_NETWORK = 100; // a whole school can share one network
+export const PLAY_PER_DAY_TOTAL = 400;
 
 // A home or phone connection usually owns a whole IPv6 /64, so count it as one visitor.
 export function networkKey(ip) {
@@ -34,16 +38,18 @@ export async function take(env, day, who, cap) {
   return result.meta.changes > 0;
 }
 
-export async function chatAllowed(env, network) {
-  if (!(await allowed(env.CHAT_LIMITER, network))) return false;
-  if (!(await allowed(env.CHAT_TOTAL_LIMITER, "all"))) return false;
+// kind is "" for chat or "games" for the playroom.
+export async function chatAllowed(env, network, kind = "") {
+  const prefix = kind && `${kind}:`;
+  if (!(await allowed(env.CHAT_LIMITER, prefix + network))) return false;
+  if (!(await allowed(env.CHAT_TOTAL_LIMITER, `${prefix}all`))) return false;
   if (!env.DB) return true;
   try {
     const day = Math.floor(Date.now() / 86_400_000);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${day}:${network}`));
     const who = Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
-    if (!(await take(env, day, who, CHAT_PER_DAY_PER_NETWORK))) return false;
-    if (!(await take(env, day, "all", CHAT_PER_DAY_TOTAL))) return false;
+    if (!(await take(env, day, prefix + who, kind ? PLAY_PER_DAY_PER_NETWORK : CHAT_PER_DAY_PER_NETWORK))) return false;
+    if (!(await take(env, day, `${prefix}all`, kind ? PLAY_PER_DAY_TOTAL : CHAT_PER_DAY_TOTAL))) return false;
     await env.DB.prepare("DELETE FROM chat_usage WHERE day < ?").bind(day).run();
     return true;
   } catch (e) {

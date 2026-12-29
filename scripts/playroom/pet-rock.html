@@ -1,0 +1,80 @@
+    <section class="view route-content" data-view="playroom" aria-labelledby="play-title">
+      <a class="button secondary" href="/playroom/"><i class="icon" data-lucide="arrow-left"></i>Back to the playroom</a>
+      <header class="route-heading">
+        <span class="eyebrow">Low maintenance</span>
+        <h1 id="play-title" class="brand-font">Pet Rock</h1>
+      </header>
+      <div class="p-two">
+        <div class="p-scene">
+          <svg viewBox="0 0 480 360" role="img" aria-label="A rock with a face" stroke="#2b1d14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" data-rock>
+            <defs>
+              <clipPath id="eye-l"><circle cx="205" cy="222" r="19"/></clipPath>
+              <clipPath id="eye-r"><circle cx="281" cy="222" r="19"/></clipPath>
+            </defs>
+            <rect width="480" height="360" fill="#cdeefc" stroke="none"/>
+            <g data-hills><path d="M-20 262C60 196 130 196 200 248C262 190 350 184 420 246C500 180 580 196 640 246C710 192 800 190 880 246C950 200 1010 206 1060 262V380H-20Z" fill="#cdeedd"/><g fill="#4f9d78"><path d="M60 262V226M60 226C44 222 40 204 60 190C80 204 76 222 60 226Z"/><path d="M700 262V222M700 222C680 218 678 198 700 182C722 198 720 218 700 222Z"/></g></g>
+            <path d="M-10 292H490V370H-10Z" fill="#d9b98c"/>
+            <path d="M-10 308H490" stroke="#fffaf0" stroke-width="2.5" stroke-dasharray="9 8" opacity=".8"/>
+            <path data-leash d="M330 262C380 258 414 214 490 178" fill="none" stroke="#c13b3f" stroke-width="6" hidden/>
+            <g data-body>
+              <path d="M132 292C112 258 126 200 166 170C204 142 262 134 306 160C352 186 376 240 354 290C300 306 186 306 132 292Z" fill="#b9ab9b"/>
+              <path d="M132 292C126 280 124 266 126 252C158 278 300 284 360 262C360 272 358 282 354 290C300 306 186 306 132 292Z" fill="#9c8d7d" stroke="none"/>
+              <path d="M132 292C112 258 126 200 166 170C204 142 262 134 306 160C352 186 376 240 354 290C300 306 186 306 132 292Z" fill="none"/>
+              <path d="M166 200C176 184 190 174 206 168M322 196l8 12M160 246l6 8M318 262h9" fill="none" stroke-width="3" opacity=".55"/>
+              <g data-face>
+                <g fill="#fffaf0"><circle cx="205" cy="222" r="19"/><circle cx="281" cy="222" r="19"/></g>
+                <g data-pupils fill="#2b1d14" stroke="none"><circle cx="205" cy="222" r="8"/><circle cx="281" cy="222" r="8"/></g>
+                <g fill="#a3947f"><rect clip-path="url(#eye-l)" x="180" y="170" width="50" height="33" data-lid/><rect clip-path="url(#eye-r)" x="256" y="170" width="50" height="33" data-lid/></g>
+                <g fill="none"><circle cx="205" cy="222" r="19"/><circle cx="281" cy="222" r="19"/></g>
+                <path data-brow="l" d="M186 192H224" stroke-width="7"/><path data-brow="r" d="M262 192H300" stroke-width="7"/>
+                <path data-mouth d="M224 264H262" fill="none" stroke-width="5"/>
+              </g>
+              <g data-pile></g>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <form class="p-card" data-adopt>
+            <label class="field">Name your rock
+              <input type="text" maxlength="20" required autocomplete="off" placeholder="Kevin">
+            </label>
+            <button class="button orange full" type="submit">Adopt it</button>
+          </form>
+          <div class="p-card" data-life hidden>
+            <h2 class="brand-font" data-name></h2>
+            <p class="p-say" data-say role="status"></p>
+            <div class="p-row">
+              <button class="button orange" type="button" data-do="feed">Feed</button>
+              <button class="button orange" type="button" data-do="pet">Pet</button>
+              <button class="button orange" type="button" data-do="walk">Walk</button>
+            </div>
+            <form class="p-talk" data-talk>
+              <label class="field">Talk to it
+                <input type="text" maxlength="80" autocomplete="off" placeholder="Say something nice">
+              </label>
+              <button class="button" type="submit">Say it</button>
+            </form>
+            <p class="p-note">An AI reads this. No real names.</p>
+            <dl class="p-stats">
+              <div><dt>Mood</dt><dd data-mood></dd></div>
+              <div><dt>Loves you</dt><dd data-love></dd></div>
+              <div><dt>Times moved</dt><dd data-moved></dd></div>
+            </dl>
+            <button class="button secondary" type="button" data-release>Release into the wild</button>
+          </div>
+          <div class="p-card" data-gone hidden>
+            <h2 class="brand-font" data-gone-name tabindex="-1"></h2>
+            <p class="p-say" data-gone-say></p>
+            <button class="button orange" type="button" data-again>Adopt another</button>
+          </div>
+        </div>
+      </div>
+      <dialog class="p-dialog" data-sure aria-labelledby="sure-title">
+        <h2 id="sure-title" class="brand-font" data-sure-name></h2>
+        <p>It can't come back. It also can't leave.</p>
+        <form method="dialog" class="p-row">
+          <button class="button secondary" value="no">Keep it</button>
+          <button class="button orange" value="yes">Release it</button>
+        </form>
+      </dialog>
+    </section>

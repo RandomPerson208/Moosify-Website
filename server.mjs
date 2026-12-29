@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MOOSY_SYSTEM_PROMPT, transcriptFromHistory } from "./moosy-prompt.js";
+import { askAI } from "./ai.js";
+import { play } from "./play.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const port = Number(process.env.PORT || 4173);
@@ -27,7 +29,7 @@ const mimeTypes = {
 const publicRoots = new Set([
   "index.html", "404.html", "download.png", "art.png", "moosy-ceo-cutout.png",
   "assets", "Ophones", "products", "shop", "features", "login", "chat",
-  "cart", "checkout", "mobile-lab"
+  "cart", "checkout", "mobile-lab", "playroom"
 ]);
 // Seasonal theme folders (any top-level folder holding a theme.css, e.g. winter/)
 for (const item of readdirSync(root, { withFileTypes: true })) {
@@ -163,6 +165,13 @@ createServer((req, res) => {
     handleMoosy(req, res).catch((error) => {
       sendJson(res, 400, { error: error instanceof SyntaxError ? "Invalid JSON" : error.message });
     });
+    return;
+  }
+  if (req.method === "POST" && req.url === "/api/play") {
+    readRequestJson(req)
+      .then((body) => (process.env.CHAT_STATUS === "down" ? { status: 200, body: { off: true } } : play(body, (...args) => askAI(process.env, ...args))))
+      .then((result) => sendJson(res, result.status, result.body))
+      .catch((error) => sendJson(res, 400, { error: error instanceof SyntaxError ? "Invalid JSON" : error.message }));
     return;
   }
   handleStatic(req, res);

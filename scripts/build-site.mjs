@@ -18,7 +18,7 @@ const outDir = process.env.OUT_DIR ? process.env.OUT_DIR : join(root, "dist");
 const publicEntries = [
   "index.html", "404.html", "google0dc127fce4c14c1e.html",
   "art.png", "download.png", "moosy-ceo-cutout.png",
-  "assets", "Ophones", "products", "shop", "features", "login", "chat", "cart", "checkout", "mobile-lab"
+  "assets", "Ophones", "products", "shop", "features", "login", "chat", "cart", "checkout", "mobile-lab", "playroom"
 ];
 
 // Seasonal theme folders (any top-level folder holding a theme.css, e.g. winter/)

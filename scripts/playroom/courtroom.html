@@ -1,0 +1,50 @@
+    <section class="view route-content" data-view="playroom" aria-labelledby="play-title">
+      <a class="button secondary" href="/playroom/"><i class="icon" data-lucide="arrow-left"></i>Back to the playroom</a>
+      <header class="route-heading">
+        <span class="eyebrow">The Honorable Judge Moosy presiding</span>
+        <h1 id="play-title" class="brand-font">Tiny Courtroom</h1>
+      </header>
+      <div class="p-court">
+        <div class="p-bench" data-bench>
+          <div class="p-judge">
+            <img src="moosy-ceo-cutout.png" alt="Judge Moosy">
+            <svg viewBox="0 0 536 648" aria-hidden="true" stroke="#2b1d14" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+              <g fill="#fffaf0">
+                <path d="M150 150C140 78 206 46 268 46C330 46 402 82 392 158C360 122 318 110 268 110C218 110 178 118 150 150Z"/>
+                <circle cx="138" cy="176" r="34"/><circle cx="126" cy="236" r="34"/><circle cx="132" cy="298" r="34"/>
+                <circle cx="406" cy="184" r="34"/><circle cx="420" cy="244" r="34"/><circle cx="414" cy="306" r="34"/>
+              </g>
+              <path d="M126 176a12 12 0 1 0 14-12M114 236a12 12 0 1 0 14-12M120 298a12 12 0 1 0 14-12M394 184a12 12 0 1 0 14-12M408 244a12 12 0 1 0 14-12M402 306a12 12 0 1 0 14-12M190 92C214 78 240 74 268 74C296 74 326 80 350 96" fill="none" stroke-width="5"/>
+            </svg>
+          </div>
+          <svg class="p-gavel" viewBox="0 0 150 120" aria-hidden="true" stroke="#2b1d14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+            <g data-gavel><path d="M60 50L138 92" stroke-width="15"/><path d="M60 50L138 92" stroke="#b9783f" stroke-width="8"/><g transform="rotate(28 48 44)"><rect x="24" y="14" width="48" height="60" rx="6" fill="#8a5a36"/><path d="M24 27H72M24 61H72" fill="none"/></g></g>
+          </svg>
+          <div class="p-desk"><span class="brand-font">Moosy</span></div>
+        </div>
+        <form class="p-card" data-case>
+          <label class="field">What's the argument about?
+            <input type="text" name="topic" maxlength="60" required autocomplete="off" placeholder="Who gets the front seat">
+          </label>
+          <div class="p-sides">
+            <label class="field">Person 1 says
+              <textarea name="one" maxlength="140" required placeholder="I called it yesterday"></textarea>
+            </label>
+            <label class="field">Person 2 says
+              <textarea name="two" maxlength="140" required placeholder="Yesterday doesn't count"></textarea>
+            </label>
+          </div>
+          <p class="p-note">An AI reads this. No real names.</p>
+          <button class="button orange full" type="submit"><i class="icon" data-lucide="gavel"></i>All rise</button>
+        </form>
+        <div class="p-trial" data-trial hidden>
+          <h2 class="brand-font" data-case-name tabindex="-1"></h2>
+          <ol data-record aria-live="polite"></ol>
+          <div class="p-row">
+            <button class="button secondary" type="button" data-skip>Get on with it</button>
+            <button class="button orange" type="button" data-appeal hidden>Appeal</button>
+            <button class="button secondary" type="button" data-new hidden>New case</button>
+          </div>
+        </div>
+      </div>
+    </section>

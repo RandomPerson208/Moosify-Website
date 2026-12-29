@@ -1,7 +1,7 @@
-// The owner's controls: lucky moose codes, bans and the AI off switch.
+// The owner's controls: lucky moose codes, bans, the AI off switch and the playroom.
 // Who the owner is comes from the Worker secret ADMIN_EMAILS (comma separated).
 import { scramble, seal, open } from "./vault.js";
-import { take } from "./limits.js";
+import { take, CHAT_PER_DAY_TOTAL, PLAY_PER_DAY_TOTAL } from "./limits.js";
 
 export const LUCKY_ROLLS_PER_DAY = 40; // per network; a whole school can share one
 export const LUCKY_WINS_PER_DAY = 5;
@@ -9,6 +9,10 @@ export const DEFAULT_ODDS = 10; // percent of visitors who win
 const MAX_ANNOUNCEMENT = 200;
 
 export const STORM_MINUTES = 10;
+export const GEESE_MINUTES = 10;
+export const GAMES = ["excuses", "courtroom", "pet-rock", "button"]; // the names in /playroom/<name>/
+export const VISITS_COUNTED = 5000; // per game per day, so nobody can run up the database bill
+const COURT = ["fair", "one", "two", "goose"]; // who wins every Tiny Courtroom case
 const MOODS = {
   jolly: "",
   grumpy: "Today you are grumpy: grumble and sigh in a funny way, but stay kind, helpful and family-friendly.",
@@ -24,34 +28,59 @@ const writeSetting = (env, name, value) =>
   ).run();
 const readOdds = async (env) => Number((await readSetting(env, "lucky_odds")) ?? DEFAULT_ODDS);
 
-// Shown to every visitor; a database problem just means no banner.
-export async function announcement(env) {
-  if (!env.DB) return "";
+const today = () => Math.floor(Date.now() / 86_400_000);
+const moodOf = (settings) => (Object.hasOwn(MOODS, settings.mood) ? settings.mood : "jolly");
+const closedGames = (settings) => GAMES.filter((game) => String(settings.games_closed || "").split(",").includes(game));
+const msLeft = (until) => Math.max(0, (Number(until) || 0) - Date.now());
+
+// Every setting in one read, since each page asks for most of them when it opens.
+async function readSettings(env) {
+  const { results } = await env.DB.prepare("SELECT name, value FROM settings").all();
+  return Object.fromEntries(results.map((row) => [row.name, row.value]));
+}
+// The extras fall back to "off" if the database cannot be read.
+async function readExtras(env) {
+  if (!env.DB) return {};
   try {
-    return (await readSetting(env, "announcement")) || "";
+    return await readSettings(env);
   } catch (e) {
-    console.error("Could not read the announcement", e);
-    return "";
+    console.error("Could not read the settings", e);
+    return {};
   }
 }
 
-// Extras like these fall back to "off" if the database cannot be read.
-async function readExtra(env, name) {
-  if (!env.DB) return undefined;
+export const moodPrompt = async (env) => MOODS[moodOf(await readExtras(env))];
+
+// What every page is told once, when it opens. The storm and geese are milliseconds left; pages stop them by themselves.
+const extrasFrom = (settings) => ({
+  announcement: settings.announcement || "",
+  stormLeft: msLeft(settings.storm_until),
+  geeseLeft: msLeft(settings.geese_until),
+  closedGames: closedGames(settings),
+  court: COURT.includes(settings.court) ? settings.court : "fair"
+});
+export const siteExtras = async (env) => extrasFrom(await readExtras(env));
+
+export async function countVisit(env, game) {
+  if (!env.DB || !GAMES.includes(game)) return;
   try {
-    return await readSetting(env, name);
+    await take(env, today(), `play:${game}`, VISITS_COUNTED);
   } catch (e) {
-    console.error(`Could not read ${name}`, e);
-    return undefined;
+    console.error("Could not count a visit", e);
   }
 }
-const readMood = async (env) => {
-  const mood = await readExtra(env, "mood");
-  return Object.hasOwn(MOODS, mood) ? mood : "jolly";
-};
-export const moodPrompt = async (env) => MOODS[await readMood(env)];
-// Milliseconds of storm left. A page gets this once, when it opens, and stops the snow by itself.
-export const stormLeft = async (env) => Math.max(0, (Number(await readExtra(env, "storm_until")) || 0) - Date.now());
+
+// For the playroom's AI. Fails safe too: without it the games tell their written jokes.
+export async function gameAiIsOff(env, game) {
+  if (!env.DB) return false;
+  try {
+    const settings = await readSettings(env);
+    return !!settings.ai_off || !!settings.games_ai_off || closedGames(settings).includes(game);
+  } catch (e) {
+    console.error("Could not read the games' AI switch", e);
+    return true;
+  }
+}
 
 const clean = (email) => String(email || "").trim().toLowerCase();
 const banId = (env, email) => scramble(env, `ban:${clean(email)}`);
@@ -79,7 +108,7 @@ export async function aiIsOff(env) {
 export async function luckyRoll(env, network) {
   const odds = await readOdds(env);
   if (odds === 0) return null; // paused: the browser asks again another day, so nobody is marked a loser
-  const day = Math.floor(Date.now() / 86_400_000);
+  const day = today();
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${day}:${network}`));
   const who = Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
   if (!(await take(env, day, `roll:${who}`, LUCKY_ROLLS_PER_DAY))) return null;
@@ -95,12 +124,26 @@ async function state(env) {
   for (const row of await all("SELECT id, email FROM bans")) {
     bans.push({ id: row.id, email: (await open(env, "ban", row.email)) || "(unreadable)" });
   }
+  const settings = await readSettings(env);
+  const extras = extrasFrom(settings);
+  const counters = ["all", "games:all", ...GAMES.map((game) => `play:${game}`)];
+  const { results } = await env.DB.prepare(`SELECT who, used FROM chat_usage WHERE day = ? AND who IN (${counters.map(() => "?").join(", ")})`)
+    .bind(today(), ...counters).all();
+  const used = Object.fromEntries(results.map((row) => [row.who, row.used]));
   return {
-    aiOff: await aiIsOff(env),
-    announcement: await announcement(env),
-    odds: await readOdds(env),
-    storm: (await stormLeft(env)) > 0,
-    mood: await readMood(env),
+    aiOff: !!settings.ai_off,
+    gamesAiOff: !!settings.games_ai_off,
+    chatUsed: used.all || 0,
+    chatLimit: CHAT_PER_DAY_TOTAL,
+    playUsed: used["games:all"] || 0,
+    playLimit: PLAY_PER_DAY_TOTAL,
+    announcement: extras.announcement,
+    odds: Number(settings.lucky_odds ?? DEFAULT_ODDS),
+    storm: extras.stormLeft > 0,
+    geese: extras.geeseLeft > 0,
+    mood: moodOf(settings),
+    court: extras.court,
+    games: GAMES.map((game) => ({ game, closed: extras.closedGames.includes(game), visits: used[`play:${game}`] || 0 })),
     codes: await all("SELECT code, created_at, claimed FROM lucky_codes ORDER BY created_at DESC LIMIT 500"),
     bans
   };
@@ -133,6 +176,24 @@ export async function handleAdminRoute({ request, env, pathname, readBody }) {
   }
   if (pathname === "/api/admin/storm" && typeof body.on === "boolean") {
     await writeSetting(env, "storm_until", body.on ? String(Date.now() + STORM_MINUTES * 60_000) : null);
+    return done();
+  }
+  if (pathname === "/api/admin/geese" && typeof body.on === "boolean") {
+    await writeSetting(env, "geese_until", body.on ? String(Date.now() + GEESE_MINUTES * 60_000) : null);
+    return done();
+  }
+  if (pathname === "/api/admin/games-ai" && typeof body.off === "boolean") {
+    await writeSetting(env, "games_ai_off", body.off ? "1" : null);
+    return done();
+  }
+  if (pathname === "/api/admin/games") {
+    if (!Array.isArray(body.closed) || !body.closed.every((game) => GAMES.includes(game))) return fail(400, "Pick games from the list");
+    await writeSetting(env, "games_closed", [...new Set(body.closed)].join(",") || null);
+    return done();
+  }
+  if (pathname === "/api/admin/court") {
+    if (!COURT.includes(body.winner)) return fail(400, "Pick a winner from the list");
+    await writeSetting(env, "court", body.winner === "fair" ? null : body.winner);
     return done();
   }
   if (pathname === "/api/admin/mood") {

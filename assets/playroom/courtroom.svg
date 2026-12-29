@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 506" role="img" aria-label="A gavel coming down on a donut" stroke="#2b1d14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<rect width="900" height="506" fill="#ffd9b3" stroke="none"/>
+<path d="M150 0V350M300 0V350M450 0V350M600 0V350M750 0V350" stroke="#eebc8a" stroke-width="6"/>
+<path d="M-10 350H910V520H-10Z" fill="#6b4226"/><path d="M30 384H870" stroke="#fbf3e4" stroke-width="4" stroke-dasharray="16 13" opacity=".6"/>
+<g transform="translate(360 352)"><path d="M-160 26H160L140 62H-140Z" fill="#b9783f"/><ellipse cx="0" cy="0" rx="118" ry="46" fill="#d99a52"/><path d="M-112 -8C-112 -40 -60 -56 0 -56C60 -56 112 -40 112 -8C96 10 84 -8 66 6C50 20 34 0 14 12C-8 24 -26 2 -46 12C-68 22 -92 8 -112 -8Z" fill="#ff9ec4"/><ellipse cx="0" cy="-26" rx="32" ry="11" fill="#a86f38"/><path d="M-72 -30l16 6M-50 -4l14 -6M58 -34l-14 8M70 -14l-16 -2M36 -8l10 8" stroke="#fffaf0" stroke-width="7"/></g>
+<g transform="translate(372 168) rotate(-20)"><path d="M58 0H430" stroke-width="42"/><path d="M58 0H430" stroke="#b9783f" stroke-width="30"/><rect x="-62" y="-112" width="124" height="224" rx="16" fill="#8a5a36"/><path d="M-62 -72H62M-62 72H62"/></g>
+<path d="M196 268L140 236M190 316L122 316M536 330L594 344" stroke-width="8"/>
+</svg>
