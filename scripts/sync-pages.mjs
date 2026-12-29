@@ -26,7 +26,7 @@ const playroom = {
   "pet-rock": ["playroom/pet-rock/index.html", "Pet Rock | Moosify"],
   button: ["playroom/button/index.html", "Button of Regret | Moosify"]
 };
-const PLAYROOM_VERSION = 1; // raise after changing anything in assets/playroom/
+const PLAYROOM_VERSION = 2; // raise after changing anything in assets/playroom/
 
 for (const [name, [relativePath, title]] of Object.entries(playroom)) {
   const section = await readFile(new URL(`playroom/${name}.html`, import.meta.url), "utf8");

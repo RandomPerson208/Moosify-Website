@@ -73,22 +73,26 @@ function excuses({ it }) {
   };
 }
 
-const ROCK = (words, mood) => `A pet rock with a face. It never talks or moves, and it thinks it is better than its owner. Mood: ${mood}.\nThe owner says: ${said(words)}\nHow did it take that?`;
+// The rock is full of itself, never cold to its owner. Anything like this gets a written joke instead.
+const GLOOMY = /\b(sad|lonely|alone|bored|boring|miserable|hopeless|hates?|pathetic|worthless|pointless|disappoint\w*|tolerat\w*|tired of|sick of|made of dirt|ignor(es|ing) you|nobody (likes|cares|asked)|(doesn't|does not|didn't) (care about|like|love|want|need|miss) (you|this|that))\b/i;
+const ROCK = (words, mood) => `A pet rock with a huge ego and a ridiculous secret life. It never talks or moves, but it is sure it is famous and in charge. It thinks its owner is great. It is never cold, bored, gloomy or mean.\nMood: ${mood}\nThe owner says: ${said(words)}\nWhat does the rock do about exactly that? One or two short sentences.`;
 const ROCKS = [
-  [ROCK("I love you", "Stone cold"), "It heard you. It's choosing to look at the wall."],
-  [ROCK("do you like pizza", "Smug"), "It knew pizza when it was wheat. It wasn't impressed then either."],
-  [ROCK("we won our soccer game!", "Tired of you"), "It has watched mountains lose. It's happy for you, deep inside, where there's just more rock."],
-  [ROCK("wake up", "Offended"), "It was awake. It was hoping you weren't."],
-  [ROCK("I had a bad day", "Smug"), "It rolled a tiny bit closer. It will deny this."]
+  [ROCK("I love you", "Smug"), "It loves you too. It had shirts made. They only come in extra small."],
+  [ROCK("do you like pizza", "Famous"), "It invented pizza. It was going for a wheel."],
+  [ROCK("we won our soccer game!", "Hyped"), "It's telling everybody it was the coach. It has already retired your number."],
+  [ROCK("I have a math test tomorrow", "Plotting"), "It says the answer is seven. It doesn't care what the question is."],
+  [ROCK("you're so slow", "In charge"), "It's not slow. It's early for next year."],
+  [ROCK("my sister took my charger", "Suspicious"), "It's opening an investigation. The lamp has already confessed."],
+  [ROCK("I got a B on my essay", "Hyped"), "B stands for boulder. That's the highest grade there is."]
 ];
-function rock({ words, mood, donuts }) {
+function rock({ words, mood }) {
   return {
     maxTokens: 60,
     examples: ROCKS,
-    prompt: ROCK(words, mood + (donuts ? `. Donuts stacked on its head: ${donuts}` : "")),
+    prompt: ROCK(words, mood),
     read: (reply) => {
       const text = tidy(reply, 180, words);
-      return text && { text };
+      return text && !GLOOMY.test(text) ? { text } : null;
     }
   };
 }
@@ -144,7 +148,7 @@ function courtroom({ topic, one, two, winner, appeal }) {
 }
 
 // ---------- what comes in ----------
-const MOODS = ["Stone cold", "Smug", "Offended", "Suspicious", "Tired of you", "Mortified"];
+const MOODS = ["In charge", "Smug", "Hyped", "Plotting", "Suspicious", "Famous"];
 
 // Checks what the page sent. Returns null when it is not something the page would send.
 function readGame(body) {
@@ -160,7 +164,7 @@ function readGame(body) {
   if (body?.game === "pet-rock") {
     const words = text(body.words, 80);
     if (!words || !MOODS.includes(body.mood)) return null;
-    return { typed: [words], ...rock({ words, mood: body.mood, donuts: [1, 2, 3, 4].includes(body.donuts) ? body.donuts : 0 }) };
+    return { typed: [words], ...rock({ words, mood: body.mood }) };
   }
   if (body?.game === "courtroom") {
     const topic = text(body.topic, 60), one = text(body.one, 140), two = text(body.two, 140);

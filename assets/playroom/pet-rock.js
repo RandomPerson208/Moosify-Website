@@ -1,43 +1,44 @@
 // Pet Rock
 (function () {
   // ===== JOKES. Add lines to any list. =====
-  const HELLO = "{name} is yours now. It wasn't asked.";
+  // The rock has a huge ego and a ridiculous secret life. It likes its owner. It is never cold, bored or mean to them.
+  const HELLO = "{name} has agreed to live with you. It has demands.";
   const FEED = [ // one per donut. The pile falls on the last one, then it starts again.
-    ["You gave it a donut. It's a hat now.", "Donut delivered. It didn't even look up."],
-    ["Another donut. It hasn't touched the first one.", "Two donuts. It thinks you're nervous."],
-    ["Three donuts. This is about you, isn't it?", "Three. It's never asked for one."],
-    ["Four. It can't see you anymore. It's having a great day.", "Four donuts. Please talk to someone."],
-    ["The tower fell. Only one of you is embarrassed.", "It all fell down. {name} saw it coming and said nothing."]
+    ["You gave it a donut. It's a hat now. It has never felt so powerful.", "It's wearing the donut. It wants to know if it looks rich."],
+    ["Two hats. It's a king now. You may bow.", "Second donut. It has a hat collection. You're the supplier."],
+    ["Three donuts. It can see Canada.", "Three. It's taller than a goose and it wants that written down."],
+    ["Four. It can't see a thing. It says this is its best look.", "Four donuts. A pilot just waved at it."],
+    ["The tower fell. {name} says that was a stunt. Ten out of ten.", "It all came down. It wants to go again."]
   ];
   const PET = [
-    "That was its face.",
-    "That was not its face.",
-    "It tolerates you.",
-    "It went cold. Colder.",
-    "It has filed a complaint. Under a rock. It is the rock.",
-    "You petted it for a full minute. It felt longer for {name}.",
-    "Somewhere, a dog would have loved that."
+    "That was its face. It says do it again.",
+    "That was not its face. You're family now.",
+    "It purred. That was a truck. It's taking credit.",
+    "It loves that. Its lawyer says it doesn't.",
+    "You found the good spot. If it had a leg, that leg would be going crazy.",
+    "You've been promoted to Head of Petting. There's a hat.",
+    "It's telling the furniture you're a professional."
   ];
   const WALK = [
-    "You walked. It was carried. It's exhausted.",
-    "It saw another rock and pretended not to know you.",
-    "You went around the block. It is the block.",
-    "A dog sniffed it. The dog apologized.",
-    "Somebody said “nice rock.” You'll be hearing about this for years.",
-    "It won the race. You weren't racing.",
-    "You walked it past a gravel driveway. It asked you to cover its eyes."
+    "You walked. It steered.",
+    "It saw another rock and introduced you as its driver.",
+    "A dog sniffed it. Their band starts on Monday.",
+    "Somebody said “nice rock.” It signed their shoe.",
+    "It won the race. Nobody was racing. It wants a trophy.",
+    "You passed a gravel driveway. It knows everybody there. That took an hour.",
+    "It asked to go faster. You're both banned from the park now."
   ];
   const TALK = [
-    "It's four billion years old. That was the worst sentence it has heard.",
-    "It's pretending to be a different rock.",
-    "It's waiting for you to finish. You did finish.",
-    "It's heard better from gravel.",
-    "It's telling the other rocks you said that.",
-    "No.",
-    "It let the silence answer."
+    "It says you should run for mayor. It'll handle the speeches.",
+    "It's writing that down. It has no hands. Give it a minute.",
+    "It told one bird. Now all the birds know.",
+    "It wants that on a T-shirt.",
+    "It's four billion years old and that's in its top five.",
+    "It has a plan about that. The plan needs nine donuts.",
+    "It agrees. It's already told the lamp."
   ];
   // Somebody who sounds sad only ever gets one of these, never the AI and never a mean one.
-  const SAD = /\b(sad|lonely|alone|depressed|upset|scared|bully|bullied|bullying|cry|crying|cried|died|passed away|(bad|worst|terrible|horrible) day|hate my life|miss (you|him|her|them|my))\b|\b(nobody|no one|everyone|everybody) (likes|loves|hates) me\b|\bno friends\b/;
+  const SAD = /\b(sad|lonely|alone|depressed|upset|scared|mad|angry|bully|bullied|bullying|cry|crying|cried|died|passed away|ran away|run away|in the hospital|is (really |very |so )?sick|(bad|worst|terrible|horrible) day|hate my life|miss (you|him|her|them|my))\b|\b(nobody|no one|everyone|everybody) ((likes|loves|hates) me|came|showed up)\b|\bno friends\b/;
   const KIND = [
     "It rolled a tiny bit closer. It will deny this.",
     "It has been sitting right here the whole time. That was on purpose.",
@@ -46,43 +47,45 @@
     "It listened to all of it. It's on your side. It's a very heavy side."
   ];
   const TALK_ABOUT = [ // checked in order against what was typed
-    [/\blove\b|\bcute\b|best friend/, ["It heard you. It needs some space.", "It knows. It wishes it didn't.", "It's flattered. That's a lie. It's a rock."]],
-    [/\bsorry\b/, ["It keeps a list. You're most of it.", "It accepts. No it doesn't."]],
-    [/\b(bye|goodbye|goodnight|good night)\b/, ["Finally.", "It's been waiting for that one."]],
-    [/\bmoo+\b/, ["That's the smartest thing you've said."]],
-    [/\brocks?\b|\bstone\b|\bpebble\b/, ["It prefers “boulder.” It's not a boulder.", "Don't call it that in front of people."]],
-    [/\b(hi|hello|hey)\b/, ["It was here first. You're the one who's new.", "It saw you. It chose this."]],
-    [/\?$/, ["It knows the answer. It won't be telling you.", "It thinks that's a stupid question. It's thinking it very loudly.", "Ask it again in a million years."]]
+    [/\blove\b|\bcute\b|best friend/, ["It loves you too. It practiced on the wall first.", "It knows. It had shirts made.", "It's blushing. Rocks do that on the inside."]],
+    [/\bsorry\b/, ["Already forgotten. It has the memory of a rock.", "It forgave you last week. It had a feeling."]],
+    [/\b(bye|goodbye|goodnight|good night)\b/, ["It'll be right here. The party's at nine.", "See you soon. It's borrowing your bike."]],
+    [/\bmoo+\b/, ["That's the smartest thing anybody has said all day."]],
+    [/\brocks?\b|\bstone\b|\bpebble\b/, ["It prefers “boulder.” Everybody just lets it have this.", "It says “celebrity” is also fine."]],
+    [/\b(hi|hello|hey)\b/, ["It's been practicing its wave. It has no arms. It went great.", "It saw you come in and told the lamp “that's my human.”"]],
+    [/\?$/, ["It knows the answer. It'll trade you for a donut.", "Yes. No. It wants to see what happens.", "It asked a pigeon. The pigeon said yes."]]
   ];
-  const THINKING = ["It's thinking. This can take a million years.", "Hold on. It thinks slowly.", "It heard you. It's deciding whether it did."];
-  const SAME_AGAIN = "You've done that four times. One of you is a rock. One of you has a problem.";
+  const THINKING = ["It's thinking. This can take a million years.", "Hold on. It's checking with its lawyer.", "It heard you. It's getting its fancy voice ready."];
+  const SAME_AGAIN = "That's four in a row. It's a holiday now. You get the day off.";
   const RARE = [ // about 1 in 40. The second word is what the drawing does.
-    ["It blinked. IT BLINKED. Nobody is ever going to believe you.", "blink"],
-    ["It moved one millimeter to the left. On purpose.", "scoot"],
-    ["It smiled. It will deny this in court.", "smile"],
-    ["It jumped. Then it looked at you like you jumped.", "hop"]
+    ["It blinked. IT BLINKED. Tell everybody.", "blink"],
+    ["It moved one millimeter to the left. The crowd went wild. You're the crowd.", "scoot"],
+    ["It winked. You two are in on something now. It won't say what.", "wink"],
+    ["It jumped. It's acting like that was normal.", "hop"]
   ];
   const RARE_ODDS = 1 / 40;
   const BACK = [ // [gone at least this many minutes, what it says]. {time} is how long.
-    [10080, "You were gone {time}. It had to look up who you are."],
-    [1440, "You were gone {time}. It's been seeing another human. A quieter one."],
-    [60, "You were gone {time}. It told everyone you moved away."],
-    [2, "You were gone {time}. It just got the place how it likes it."],
-    [0, "Back already. It was enjoying that."]
+    [10080, "You were gone {time}. It ran for mayor. It came second to a duck."],
+    [1440, "You were gone {time}. It started a business. You're the vice president."],
+    [60, "You were gone {time}. It learned the drums. Your neighbors have questions."],
+    [2, "You were gone {time}. It says nothing happened. The couch is upside down."],
+    [0, "You're back. It was just telling the lamp about you."]
   ];
-  const GONE = ["You released {name}.", "It has not moved. It's right there. It won't make eye contact."];
+  const GONE = ["You released {name}.", "It has not moved. It says it's exploring."];
   // ===== END OF JOKES =====
 
   // Faces: how closed the eyes are (0 to 1), where it looks, how the brows sit, the mouth.
   const FACES = {
-    "Stone cold": { lids: 0.36, look: [0, 0], brows: [0, 0], mouth: "M224 264H262" },
+    "In charge": { lids: 0.3, look: [0, 0], brows: [6, -2], mouth: "M222 261Q243 271 264 261" },
     Smug: { lids: 0.5, look: [6, 0], brows: [0, -9], mouth: "M222 266Q246 270 264 256" },
-    Offended: { lids: 0.3, look: [0, -2], brows: [15, 0], mouth: "M224 268Q243 256 262 268" },
+    Hyped: { lids: 0, look: [0, -2], brows: [-10, -9], mouth: "M216 256Q243 288 270 256" },
+    Plotting: { lids: 0.55, look: [7, 1], brows: [14, 2], mouth: "M220 264Q250 276 268 254" },
     Suspicious: { lids: 0.62, look: [-7, 0], brows: [8, 6], mouth: "M230 264H254" },
-    "Tired of you": { lids: 0.74, look: [0, 5], brows: [-10, 4], mouth: "M224 266H262" },
-    Mortified: { lids: 0.1, look: [8, -5], brows: [-12, -8], mouth: "M232 264Q243 258 254 264" }
+    Famous: { lids: 0.42, look: [0, -4], brows: [-4, -8], mouth: "M218 258Q243 278 268 258" },
+    Listening: { lids: 0.15, look: [0, 2], brows: [-8, -3], mouth: "M230 262Q243 269 256 262" }
   };
-  const FACE_FOR = { feed: ["Smug", "Suspicious", "Mortified"], pet: ["Offended", "Mortified", "Stone cold"], walk: ["Tired of you", "Smug", "Mortified"], talk: ["Tired of you", "Suspicious", "Offended", "Stone cold"] };
+  const FACE_FOR = { feed: ["Smug", "Hyped", "Famous"], pet: ["Hyped", "Smug", "Famous"], walk: ["Famous", "Hyped", "In charge"], talk: ["Plotting", "Suspicious", "Hyped", "In charge", "Famous"] };
+  const LOVE = { feed: 9, pet: 6, walk: 7, talk: 5 }; // percent it likes you more each time. It does not stop at 100.
 
   const { $, deck, art, donut, still, ask, serious, SERIOUS } = window.Playroom;
   const KEY = "moosify-pet-rock";
@@ -96,7 +99,7 @@
       const saved = JSON.parse(localStorage.getItem(KEY));
       if (!saved || typeof saved.name !== "string" || !saved.name.trim()) return null;
       const count = (n, max) => (Number.isInteger(n) && n >= 0 ? Math.min(n, max) : 0);
-      return { name: saved.name.slice(0, 20), seen: Number(saved.seen) || Date.now(), donuts: count(saved.donuts, FEED.length - 1), moved: count(saved.moved, 1e6), mood: Object.hasOwn(FACES, saved.mood) ? saved.mood : "Stone cold" };
+      return { name: saved.name.slice(0, 20), seen: Number(saved.seen) || Date.now(), donuts: count(saved.donuts, FEED.length - 1), moved: count(saved.moved, 1e6), mood: Object.hasOwn(FACES, saved.mood) ? saved.mood : "In charge", love: count(saved.love, 1e6) || 40 };
     } catch { return null; } // no storage: the rock lasts until the page closes
   }
   function save() {
@@ -119,11 +122,11 @@
   const named = (line) => line.replaceAll("{name}", () => rock.name);
   const say = (line) => { $("[data-say]").textContent = named(line); };
 
-  function draw(love = "0%") {
+  function draw() {
     face(rock.mood); drawPile();
     $("[data-name]").textContent = rock.name;
     $("[data-mood]").textContent = rock.mood;
-    $("[data-love]").textContent = love;
+    $("[data-love]").textContent = `${rock.love.toLocaleString()}%`;
     $("[data-moved]").textContent = String(rock.moved);
   }
   function show(panel) {
@@ -135,7 +138,7 @@
   const RARE_MOVES = {
     blink: () => { svg.querySelectorAll("[data-lid]").forEach((lid) => lid.setAttribute("height", "71")); timer = setTimeout(() => face(rock.mood), 900); },
     scoot: () => move([{ transform: "none" }, { transform: "translateX(-14px)" }, { transform: "translateX(-14px)", offset: 0.8 }, { transform: "none" }], 2600),
-    smile: () => { svg.querySelector("[data-mouth]").setAttribute("d", "M218 256Q243 284 268 256"); timer = setTimeout(() => face(rock.mood), 2400); },
+    wink: () => { face("Famous"); svg.querySelector("[data-lid]").setAttribute("height", "71"); timer = setTimeout(() => face(rock.mood), 1600); },
     hop: () => move([{ transform: "none" }, { transform: "translateY(-46px)" }, { transform: "none" }], 520)
   };
   function react(kind) {
@@ -152,12 +155,13 @@
     const mine = ++turn;
     streak = kind === last ? streak + 1 : 1; last = kind;
     if (kind === "talk" && serious(words)) {
-      rock.mood = "Stone cold"; draw(); say(SERIOUS); save();
+      rock.mood = "Listening"; draw(); say(SERIOUS); save();
       return;
     }
+    rock.love += LOVE[kind];
     if (Math.random() < RARE_ODDS && !SAD.test(words.toLowerCase())) {
       const [line, trick] = deal.rare();
-      rock.moved += 1; draw("1%"); say(line); RARE_MOVES[trick](); save();
+      rock.moved += 1; draw(); say(line); RARE_MOVES[trick](); save();
       return;
     }
     rock.mood = deal.face[kind]();
@@ -167,12 +171,12 @@
       rock.donuts = (rock.donuts + 1) % FEED.length;
     } else if (kind === "talk") {
       const said = words.toLowerCase();
-      if (SAD.test(said)) line = deal.kind();
+      if (SAD.test(said)) { rock.mood = "Listening"; line = deal.kind(); }
       else {
         const about = TALK_ABOUT.findIndex(([pattern]) => pattern.test(said));
         const written = about < 0 ? deal.talk() : deal.about[about]();
         line = deal.thinking();
-        ask({ game: "pet-rock", words, mood: rock.mood, donuts: rock.donuts }).then((answer) => { if (mine === turn) say(answer?.text || written); });
+        ask({ game: "pet-rock", words, mood: rock.mood }).then((answer) => { if (mine === turn) say(answer?.text || written); });
       }
     } else {
       line = streak === 4 ? SAME_AGAIN : deal[kind]();
@@ -189,7 +193,7 @@
     event.preventDefault();
     const name = adopt.querySelector("input").value.trim().replace(/\s+/g, " ");
     if (!name) return;
-    rock = { name, seen: Date.now(), donuts: 0, moved: 0, mood: "Stone cold" };
+    rock = { name, seen: Date.now(), donuts: 0, moved: 0, love: 40, mood: "In charge" };
     show(life); draw(); say(HELLO); save();
     life.querySelector("[data-do]").focus({ preventScroll: true });
   });
@@ -216,7 +220,7 @@
     $("[data-gone-name]").focus({ preventScroll: true });
   });
   $("[data-again]").addEventListener("click", () => {
-    adopt.reset(); face("Stone cold"); show(adopt);
+    adopt.reset(); face("In charge"); show(adopt);
     adopt.querySelector("input").focus();
   });
 
@@ -227,6 +231,6 @@
     say(BACK.find(([least]) => minutes >= least)[1].replace("{time}", howLong(minutes)));
     save();
   } else {
-    face("Stone cold"); show(adopt);
+    face("In charge"); show(adopt);
   }
 })();

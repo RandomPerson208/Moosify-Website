@@ -34,11 +34,20 @@ describe("Playroom AI", () => {
   it("answers each game", async () => {
     assert.deepStrictEqual(await answer({ game: "excuses", it: "I broke the TV" }), { text: EXCUSE });
     reply = "It heard you. It's looking at the wall.";
-    assert.deepStrictEqual(await answer({ game: "pet-rock", words: "hi", mood: "Smug", donuts: 2 }), { text: reply });
+    assert.deepStrictEqual(await answer({ game: "pet-rock", words: "hi", mood: "Smug" }), { text: reply });
     reply = TRIAL;
     const { parts } = await answer(CASE);
     assert.deepStrictEqual(Object.keys(parts), ["exhibit", "witness", "verdict", "sentence"]);
     assert.strictEqual(parts.verdict, "Person 2 wins. The court counted, and it was Tuesday.");
+  });
+
+  it("never lets the rock be cold to its owner", async () => {
+    const said = { game: "pet-rock", words: "what do you think about homework", mood: "Smug" };
+    for (reply of ["It thinks homework is made of dirt. You are also made of dirt.", "It tolerates you. Barely, on weekends.", "It heard you. It doesn't like you."]) {
+      assert.deepStrictEqual(await answer(said), { skip: true }, reply);
+    }
+    reply = "It's the principal now. Pencils have to wear uniforms.";
+    assert.deepStrictEqual(await answer(said), { text: reply });
   });
 
   it("sends what the player typed as the last message, inside its marks", async () => {
